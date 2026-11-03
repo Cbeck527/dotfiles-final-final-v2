@@ -1,5 +1,6 @@
 {
   pkgs,
+  lib,
   config,
   inputs,
   ...
@@ -14,6 +15,8 @@
     ../../packages/git.nix
     ../../packages/my-prompt.nix
     ../../packages/tmux.nix
+    # User-level secrets, decrypted with ~/.ssh/id_ed25519 (see secrets/agenix-rules.nix)
+    inputs.agenix.homeManagerModules.default
   ];
 
   programs.home-manager.enable = true;
@@ -142,17 +145,31 @@
         };
       };
 
+  # Push token for nix.cmb.software. Off by default: it only decrypts on hosts
+  # whose user key is a recipient in secrets/agenix-rules.nix, and a failed
+  # decrypt fails the agenix service on every switch. Hosts opt in with
+  # `age.secrets.attic-token.enable = true;`.
+  age.secrets.attic-token = {
+    enable = lib.mkDefault false;
+    file = ../../secrets/attic-token.age;
+    # The default path embeds `$(getconf …)`/`$XDG_RUNTIME_DIR`, which only a
+    # shell expands; attic reads token-file literally. This is a symlink into
+    # the agenix runtime dir, so the token itself never lands in ~/.config.
+    path = "${config.xdg.configHome}/attic/token";
+  };
+
   programs.attic-client = {
     enable = true;
     package = inputs.attic.packages.${pkgs.stdenv.hostPlatform.system}.attic-client;
-    # TODO set up sops/age for secrets
-    # settings = {
-    #   default-server = "cmb-software";
-    #   servers.cmb-software = {
-    #     endpoint = "https://nix.cmb.software";
-    #     token-file = "";
-    #   };
-    # };
+    settings = {
+      default-server = "cmb-software";
+      servers.cmb-software = {
+        endpoint = "https://nix.cmb.software";
+      }
+      // lib.optionalAttrs config.age.secrets.attic-token.enable {
+        token-file = config.age.secrets.attic-token.path;
+      };
+    };
   };
 
   programs.atuin = {
@@ -193,6 +210,7 @@
 
   home.packages = with pkgs; [
     # global nix utilities
+    agenix
     cachix
 
     # Shell & Terminal

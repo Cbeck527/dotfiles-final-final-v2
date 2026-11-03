@@ -24,7 +24,7 @@ mod local
 NIX_CHANNELS := "nixpkgs treefmt-nix"
 HOME_CHANNELS := "home-manager"
 OSX_CHANNELS := "nix-darwin nix-homebrew homebrew-core homebrew-cask"
-EXTRA_CHANNELS := "fenix my-prompt attic nix-config-private"
+EXTRA_CHANNELS := "fenix my-prompt attic agenix nix-config-private"
 LLM_CHANNELS := "llm-agents-nix"
 
 # Apply config for current hostname
@@ -149,6 +149,16 @@ coder-bootstrap: _require-coder
     echo "  . /nix/var/nix/profiles/default/etc/profile.d/nix-daemon.sh  # or open a new shell"
     echo "  cd $checkout && just switch"
     echo "  just login-shell-bash"
+
+# Create or edit an age secret in secrets/ (add its recipients to agenix-rules.nix first)
+[group('secrets')]
+secret-edit name:
+    cd secrets && nix run --inputs-from .. agenix -- -e "{{ trim_end_match(name, '.age') }}.age"
+
+# Re-encrypt every secret after changing recipients in secrets/agenix-rules.nix
+[group('secrets')]
+secret-rekey:
+    cd secrets && nix run --inputs-from .. agenix -- -r
 
 # Garbage collect nix store
 [group('maintain')]

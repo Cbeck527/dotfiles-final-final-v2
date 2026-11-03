@@ -28,12 +28,13 @@ All hosts are declared in `flake.nix`. Darwin hosts build `aarch64-darwin` syste
 - `modules/home/base.nix`, `modules/home/dev.nix`, `modules/home/darwin.nix`: Home Manager layers (see Configuration layers)
 - `modules/darwin/defaults.nix`, `modules/darwin/homebrew.nix`, `modules/darwin/services.nix`, `modules/darwin/emacs-macport.nix`: Darwin-only system modules
 - `modules/darwin/user.nix`: the primary macOS user account (`home`, `description`), built from `config.machine.*`
-- `modules/nixos/defaults.nix`: shared NixOS system settings (trusted users, GC, no channels, `git`/`just`)
+- `modules/nixos/defaults.nix`: shared NixOS system settings (trusted users, GC, no channels, `git`/`just`, the agenix NixOS module)
 - `modules/nixos/user.nix`: the primary NixOS user account, built from `config.machine.*` (wheel, fish login shell, no password)
 - `packages/git.nix`, `packages/gpg.nix`, `packages/tmux.nix`, `packages/fish.nix`, `packages/bash.nix`, `packages/my-prompt.nix`, `packages/k9s.nix`: reusable Home Manager program modules
 - `packages/llms/default.nix`, `packages/llms/pi.nix`, `packages/llms/omp.nix`: shared LLM CLI package setup
 - `packages/gitea-cli.nix`, `packages/datadog-pup.nix`: `callPackage`-style derivations, exposed through the overlays of the same name in `flake.nix`
 - `scripts/audit-flake-inputs.sh`: flake input audit helper
+- `secrets/agenix-rules.nix`, `secrets/*.age`: agenix recipients and age-encrypted secrets (see Secrets: agenix)
 - `etc/doc/`: documentation assets
 - `installer/`: Cloudflare Worker that renders the bootstrap script served at `dotfiles.cmb.software` (TypeScript, its own `flake.nix` and pnpm workspace; see `installer/README.md`)
 
@@ -55,6 +56,8 @@ Use `just` from the repository root.
 - `just update`: update all tracked flake input groups
 - `just update-nix`, `just update-osx`, `just update-home`, `just update-extra`, `just update-llms`: update specific input groups (private recipes, hidden from `just --list`)
 - `just lock`: lock missing flake inputs without updating existing lock entries
+- `just secret-edit <name>`: create or edit `secrets/<name>.age` in `$EDITOR` (its recipients must already be in `secrets/agenix-rules.nix`)
+- `just secret-rekey`: re-encrypt every secret after changing recipients
 
 Linux-only recipes (`login-shell-bash`, `coder-bootstrap`) don't appear in `just --list` on macOS.
 
@@ -78,6 +81,7 @@ The main inputs currently include:
 - `llm-agents-nix`
 - `my-prompt` (prompt binary, with its own Cachix cache)
 - `attic` (attic-client)
+- `agenix` (age-encrypted secrets; follows our `nixpkgs`)
 - private `nix-config-private`
 
 ### Overlays
@@ -88,6 +92,7 @@ The main inputs currently include:
 - `gitea-cli`: calls `packages/gitea-cli.nix`, which packages the prebuilt release binaries of the official Gitea CLI (`gitea/cli`, binary `gt`), with a per-system asset/hash table
 - `datadog-pup`: calls `packages/datadog-pup.nix`, which packages the DataDog `pup` binary for macOS arm64
 - `fenix`
+- `agenix`: exposes the `agenix` CLI
 
 ### Configuration layers
 Hosts differ along two axes — platform (nix-darwin, NixOS, standalone Home Manager) and role (workstation, server, dev box) — so system config is layered by platform and Home Manager config by role. Home Manager layers are plain HM modules (no `home-manager.users` wrapper), so the same file works embedded in nix-darwin/NixOS or standalone.
@@ -97,7 +102,7 @@ There is no shared Home Manager wiring module. Every host file spells out its ow
 | Layer | Contents | Imported by |
 | --- | --- | --- |
 | `modules/shared/nix.nix` | Lix, flakes, `accept-flake-config`, `warn-dirty` | `modules/darwin/defaults.nix`, `modules/nixos/defaults.nix`, `coder` |
-| `modules/home/base.nix` | identity, fish (abbrs, functions, key binds, solarized colors), git, gpg, tmux, my-prompt, `xdg.enable` and the shared session variables/PATH, direnv, ripgrep, bat, eza (fish functions; HM's eza aliases off), fzf (atuin owns Ctrl-R), attic-client, atuin, nh, uv, and the core CLI package set (including `zmx`) | every host |
+| `modules/home/base.nix` | identity, fish (abbrs, functions, key binds, solarized colors), git, gpg, tmux, my-prompt, `xdg.enable` and the shared session variables/PATH, direnv, ripgrep, bat, eza (fish functions; HM's eza aliases off), fzf (atuin owns Ctrl-R), attic-client, atuin, nh, uv, the agenix Home Manager module and CLI, and the core CLI package set (including `zmx`) | every host |
 | `modules/home/darwin.nix` | copyApps, `nh.darwinFlake`, Ghostty and `toggle-solarized`, macOS session variables, abbrs, and Emacs.app PATH entries, and the macOS workstation package set | both Darwin hosts |
 | `modules/home/dev.nix` | k9s (`packages/k9s.nix`), zoxide (`j`), XDG-relocated language toolchain variables, and dev tooling: Go, Node, Python, the fenix Rust toolchain, language servers, Docker/Kubernetes/AWS CLIs | `beckbook-pro`, `mac-h99xrph3j9`, `coder` |
 
@@ -141,6 +146,40 @@ Taps are declared in **two places** — this is intentional:
 2. `homebrew.taps`: for the generated Brewfile (uses short names like `homebrew/core` vs `homebrew/homebrew-core`)
 
 Both must be kept in sync when adding or removing taps.
+
+### Secrets: agenix
+Secrets committed to this public repo are age-encrypted with [agenix](https://github.com/ryantm/agenix). `secrets/agenix-rules.nix` maps each `secrets/<name>.age` to the SSH public keys that can decrypt it. Only the `agenix` CLI reads it; the flake never imports it. Values that are *private* but not *secret* (work hostnames, the work username) still belong in `nix-config-private`.
+
+Two modules consume secrets, and they decrypt with different keys:
+
+| Module | Wired in | Decrypts with | Output |
+| --- | --- | --- | --- |
+| Home Manager (`age.secrets` under `home-manager.users.<name>`, or top level on `coder`/`bambi`) | `modules/home/base.nix`, so every host | `~/.ssh/id_ed25519` (or `id_rsa`) | `$XDG_RUNTIME_DIR/agenix` on Linux, `$(getconf DARWIN_USER_TEMP_DIR)/agenix` on macOS |
+| NixOS (`age.secrets` at system level) | `modules/nixos/defaults.nix` (`sweetums`) | `/etc/ssh/ssh_host_ed25519_key` | `/run/agenix`, owned by root unless `owner` is set |
+
+- **Pick the module by where the private key lives.** A secret is only decrypted on hosts that hold a private key matching one of its recipients. `sweetums`'s user has `authorized_keys` but no private key, so its secrets go through the NixOS module with `owner = config.machine.username`, encrypted to the `sweetums` host key.
+- **Recipient gaps.** `agenix-rules.nix` lists `chris@beckbook-pro`'s user key and the `sweetums` host key. The work Mac, `bambi`, and `coder` user keys are TODOs, so those hosts evaluate but decrypt nothing until their keys are added and `just secret-rekey` is run. Darwin has no system-level agenix module; uncomment `inputs.agenix.darwinModules.default` in `mkDarwin` if a launchd daemon needs one.
+- **Keep an editing key.** Every secret should include a user key you hold, or nobody can run `agenix -e` on it again.
+- **Rekey after recipient changes.** Changing a key in `agenix-rules.nix` doesn't touch existing `.age` files. `just secret-rekey` re-encrypts them, and needs a key that can decrypt each one.
+- **New `.age` files must be `git add`ed** before a flake build can see them.
+- **Give HM secrets an explicit `path` when a config file points at them.** The HM module's default path contains `$(getconf DARWIN_USER_TEMP_DIR)` or `${XDG_RUNTIME_DIR}`, which only its decrypt script expands; a tool reading the path from a config file sees it literally. Set `path` to a fixed location (the secret is symlinked there), as `attic-token` does.
+- **Shared secrets are opt-in per host.** A secret declared in a shared layer for every host (e.g. `attic-token` in `modules/home/base.nix`) sets `enable = lib.mkDefault false`, and each host whose key is a recipient sets `age.secrets.<name>.enable = true`. A secret enabled on a host that can't decrypt it makes the agenix service fail on every switch. `beckbook-pro` enables `attic-token`.
+- **Home Manager on Linux decrypts from a systemd user service.** The HM module installs `systemd.user.services.agenix` and has no activation-time fallback. On a host without a systemd user session (possibly Coder workspace containers) secrets never appear and `XDG_RUNTIME_DIR` may be unset. Verify with `systemctl --user status agenix` before relying on HM secrets there. If it's absent, add a `home.activation` entry that runs `config.systemd.user.services.agenix.Service.ExecStart` and set an explicit `age.secretsDir`/`age.secretsMountPoint`.
+- **`agenix-rules.nix`, not `secrets.nix`.** agenix 0.15 deprecates auto-discovery of `secrets.nix`. It finds `agenix-rules.nix` in the current or a parent directory and resolves secret paths relative to it.
+
+Usage:
+
+```nix
+# Home Manager (any host)
+age.secrets.atuin-key.file = ../../../secrets/atuin-key.age;
+# -> config.age.secrets.atuin-key.path
+
+# NixOS (sweetums)
+age.secrets.restic = {
+  file = ../../../secrets/sweetums-restic.age;
+  owner = config.machine.username;
+};
+```
 
 ### Private config
 Sensitive values live in a separate private flake: `nix-config-private`. It provides `darwinModules.<hostname>` for each Darwin host. Use `just local::check`, `just local::build`, or `just local::switch` when you need the local private path instead of the locked remote input. Never commit secrets or machine-private values.
@@ -203,6 +242,7 @@ There is no separate test suite in this repository.
 - Safer pre-apply validation: `just build`
 - Run `just fmt` after editing Nix files
 - Run `just audit` whenever `flake.lock` changes
+- After adding or changing secrets, confirm one decrypts: `nix run --inputs-from . nixpkgs#age -- -d -i ~/.ssh/id_ed25519 secrets/<name>.age`
 
 ## Commit And PR Guidance
 
@@ -212,6 +252,6 @@ There is no separate test suite in this repository.
 
 ## Security
 
-- Do not commit secrets or machine-private values.
-- Sensitive settings belong in the private `nix-config-private` flake input or other untracked local configuration.
+- Do not commit plaintext secrets or machine-private values. Secrets may be committed only as agenix-encrypted `secrets/*.age` files.
+- Sensitive settings belong in agenix secrets, the private `nix-config-private` flake input, or other untracked local configuration.
 - Review `flake.lock` changes carefully before applying them to a live machine.

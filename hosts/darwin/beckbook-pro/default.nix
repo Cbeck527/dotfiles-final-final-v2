@@ -38,6 +38,9 @@
 
     home.stateVersion = "25.05";
 
+    # This host's user key is a recipient (secrets/agenix-rules.nix)
+    age.secrets.attic-token.enable = true;
+
     programs.atuin = {
       settings = {
         sync_address = "https://shellsync.cmb.software";

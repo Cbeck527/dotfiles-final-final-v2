@@ -1,7 +1,13 @@
-{ pkgs, ... }:
+{ pkgs, inputs, ... }:
 
 {
-  imports = [ ../shared/nix.nix ];
+  imports = [
+    ../shared/nix.nix
+    # System-level secrets, decrypted with the host's SSH key into /run/agenix.
+    # Use these (with `owner`) on servers: the user there has no private key of
+    # their own, so Home Manager secrets can't decrypt.
+    inputs.agenix.nixosModules.default
+  ];
 
   # package config
   nixpkgs.config.allowUnfree = true;

@@ -63,6 +63,12 @@
 
     attic.url = "github:zhaofengli/attic";
 
+    # age-encrypted secrets committed to this repo (see secrets/agenix-rules.nix)
+    agenix = {
+      url = "github:ryantm/agenix";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
     # private config with sensitive information
     nix-config-private.url = "git+ssh://git@github.com/cbeck527/nix-config-private.git";
   };
@@ -100,6 +106,7 @@
         self.overlays.llm-agents
         self.overlays.gitea-cli
         self.overlays.datadog-pup
+        self.overlays.agenix
       ];
 
       mkDarwin =
@@ -111,6 +118,13 @@
             { nixpkgs.overlays = hostOverlays; }
             nix-homebrew.darwinModules.nix-homebrew
             home-manager.darwinModules.home-manager
+            # System-level agenix secrets (decrypted with the Mac's
+            # /etc/ssh/ssh_host_ed25519_key into /run/agenix), for launchd
+            # daemons that run outside the user session. Off because
+            # everything so far is per-user and goes through the Home Manager
+            # module in modules/home/base.nix. If enabled, add the host's key
+            # to secrets/agenix-rules.nix and run `just secret-rekey`.
+            # inputs.agenix.darwinModules.default
             nix-config-private.darwinModules.${hostname}
             ./hosts/darwin/${hostname}/default.nix
           ];
@@ -149,6 +163,9 @@
         };
 
         fenix = fenix.overlays.default;
+
+        # Exposes the `agenix` CLI as pkgs.agenix
+        agenix = inputs.agenix.overlays.default;
       };
 
       # macOS configurations
