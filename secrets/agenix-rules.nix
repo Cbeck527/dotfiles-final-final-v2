@@ -10,13 +10,12 @@ let
   chris-beckbook-pro = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAINGIwjJ4f/Ipv019+XD1WPkbDt/ArshotElsNN6OuR70";
   chris-mac-h99xrph3j9 = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBzCOy0HrMg1yJzQRUwii9C617wbpHJM2GcmejvL0Oos";
   chris-bambi = "ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABgQC1Z5TAqmq1BeJwutTbFqEcYhIY087GnY1U06fESzGobkjnbYfsaSkg4WixK/O4WUCBSVcHmg05Hida9vbx475yt+fHr5Azwmhpl8i5rEhb1ZIguoCUdDJQq7AQU5wvyy0hTzn8yZU/ARO9ttVVgFvw9wwh0Mx4AnhQ62BicFqIWlTHaSL7OgPYqL9WFPv9xnejLLE8X+2AYvLTO66lqHpUG+Y3/RGCkjdytdAkPSyagN32MA3jZnOyoi2yuAyAgn5IUZ5yYsrAhxcs+tOOiObdvbh6ghCqaHH+wK00zGIYFA8ypu7n8NBPxxrbb6RYIWfOx6/Rl5+6VcDLPpG0xALA9W09LSEMO9Pj1aNVgGgX/9u5Aaq3KQCRNNPX4mkc7ofC4aULlBG5vN9dIMvTqDGi5+UjZtHFhds/RGFsVg6MX8dQvGH9GRoWVqS8IzKHEIZnRxSZ9qbOkv2+rnRRvveFXdgN81hPfZDVNBz/pRzZBQvOaGoH4uiEhOBGUyRGRwk=";
-  # TODO: coder user key
-  # christopher-becker-coder = "ssh-ed25519 ...";
+  christopher-becker-coder = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIKSwonGyarOw1ZTyNaawO6twMZydc8ZwP/2w6yTPxRRR";
 
   # Host keys (/etc/ssh/ssh_host_ed25519_key.pub), for system-level secrets
   sweetums = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIF6e/+yORAv3DkHmvC4gBc6aUiiqxo7AvP0Uu+ik9CPw";
 
-  users = [ chris-beckbook-pro chris-bambi chris-mac-h99xrph3j9 ];
+  users = [ chris-beckbook-pro chris-bambi chris-mac-h99xrph3j9 christopher-becker-coder ];
 in
 {
   # attic push token for nix.cmb.software (modules/home/base.nix)
