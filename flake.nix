@@ -80,6 +80,8 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
+    rex.url = "https://pkgs.superlogical.com/rex/nix/snapshot.tar.gz";
+
     # private config with sensitive information
     nix-config-private.url = "git+ssh://git@github.com/cbeck527/nix-config-private.git";
   };

@@ -33,7 +33,12 @@ in
 
   services.openssh.enable = true;
   users.users.root.openssh.authorizedKeys.keys = sshKeys;
-  users.users.${config.machine.username}.openssh.authorizedKeys.keys = sshKeys;
+  users.users.${config.machine.username} = {
+    openssh.authorizedKeys.keys = sshKeys;
+    # The personal Rex server is a systemd user service, which stops when the
+    # last session logs out unless the user lingers
+    linger = true;
+  };
 
   # The primary user has no password, so sudo can't prompt for one
   security.sudo.wheelNeedsPassword = false;
@@ -61,7 +66,18 @@ in
   };
 
   home-manager.users.${config.machine.username} = {
-    imports = [ ../../../modules/home/base.nix ];
+    imports = [
+      ../../../modules/home/base.nix
+      inputs.rex.homeManagerModules.default
+    ];
+
+    programs.rex.enable = true;
+    services.rex.enable = true;
+
+    programs.ssh = {
+      enable = true;
+      enableDefaultConfig = false;
+    };
 
     # `config` here is the NixOS config, so this is the system secret's path
     programs.attic-client.settings.servers.cmb-software.token-file =
