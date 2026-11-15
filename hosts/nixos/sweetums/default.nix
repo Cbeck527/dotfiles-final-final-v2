@@ -52,8 +52,20 @@ in
     extraSpecialArgs = { inherit inputs; };
   };
 
+  # attic push token, decrypted with the host key into /run/agenix: chris has
+  # no private key here, so the Home Manager copy (modules/home/base.nix)
+  # stays disabled on this host
+  age.secrets.attic-token = {
+    file = ../../../secrets/attic-token.age;
+    owner = config.machine.username;
+  };
+
   home-manager.users.${config.machine.username} = {
     imports = [ ../../../modules/home/base.nix ];
+
+    # `config` here is the NixOS config, so this is the system secret's path
+    programs.attic-client.settings.servers.cmb-software.token-file =
+      config.age.secrets.attic-token.path;
 
     home.stateVersion = "26.05";
 

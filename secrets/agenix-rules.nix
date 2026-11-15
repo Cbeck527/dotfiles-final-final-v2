@@ -27,7 +27,7 @@ let
 in
 {
   # attic push token for nix.cmb.software (modules/home/base.nix)
-  "attic-token.age".publicKeys = users;
+  "attic-token.age".publicKeys = users ++ [ sweetums ];
 
   # k3s config.yaml (node-ip), decrypted with thumper's host key by
   # modules/system-manager/k3s.nix. beckbook-pro keeps an editing key.
