@@ -17,6 +17,7 @@ in
 {
   imports = [
     ./hardware-configuration.nix
+    ./wireguard.nix
     ../../../modules/shared/machine.nix
     ../../../modules/nixos/defaults.nix
     ../../../modules/nixos/user.nix

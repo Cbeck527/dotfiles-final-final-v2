@@ -35,4 +35,14 @@ in
     thumper
     chris-beckbook-pro
   ];
+
+  # sweetums' WireGuard client of the home Firewalla (hosts/nixos/sweetums/wireguard.nix)
+  "sweetums-firewalla-wg.age".publicKeys = [
+    chris-beckbook-pro
+    sweetums
+  ];
+  "sweetums-firewalla-endpoint.age".publicKeys = [
+    chris-beckbook-pro
+    sweetums
+  ];
 }
