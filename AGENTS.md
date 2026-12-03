@@ -5,14 +5,16 @@ This file is the canonical assistant-facing guide for this repository. It replac
 ## Overview
 This repository is a Nix flake built around `nix-darwin`, Home Manager, and `nix-homebrew`.
 
-Current flake outputs define two Darwin hosts, one NixOS host, and one pure Home Manager Linux host:
+Current flake outputs define two Darwin hosts, one NixOS host, and three pure Home Manager Linux hosts:
 
 - `beckbook-pro` (personal)
 - `mac-h99xrph3j9` (work)
 - `sweetums` (NixOS VPS)
 - `coder` (Linux, shared by all Coder workspaces)
+- `bambi` (Linux)
+- `figment` (Debian Linux workstation)
 
-All hosts are declared in `flake.nix`. Darwin hosts build `aarch64-darwin` systems, `nixosConfigurations.sweetums` builds an `x86_64-linux` NixOS system, and `coder` builds an `x86_64-linux` Home Manager activation package.
+All hosts are declared in `flake.nix`. Darwin hosts build `aarch64-darwin` systems, `nixosConfigurations.sweetums` builds an `x86_64-linux` NixOS system, and `bambi`, `coder`, and `figment` build `x86_64-linux` Home Manager activation packages.
 
 ## Repository Layout
 
@@ -97,16 +99,16 @@ The main inputs currently include:
 ### Configuration layers
 Hosts differ along two axes — platform (nix-darwin, NixOS, standalone Home Manager) and role (workstation, server, dev box) — so system config is layered by platform and Home Manager config by role. Home Manager layers are plain HM modules (no `home-manager.users` wrapper), so the same file works embedded in nix-darwin/NixOS or standalone.
 
-There is no shared Home Manager wiring module. Every host file spells out its own Home Manager setup, by design: repetition is preferred over indirection, so a host file alone shows what its user gets. On nix-darwin and NixOS hosts that means one `home-manager = { useGlobalPkgs; useUserPackages; backupFileExtension = "hm-backup"; extraSpecialArgs = { inherit inputs; }; }` block, then `home-manager.users.<name>` with an `imports` list of `modules/home/*.nix` layers, `home.stateVersion`, and host-specific settings. `coder` imports the same layers at the top level of its standalone Home Manager config. Keep the layer order `base` → `darwin` → `dev` → extras: `home.packages` order follows import order, and changing it changes the derivation hash without changing the package set. Inside them, use `config.home.homeDirectory`, not `config.machine.*`: the `machine` options exist at the system level, not in the HM module scope on Darwin/NixOS.
+There is no shared Home Manager wiring module. Every host file spells out its own Home Manager setup, by design: repetition is preferred over indirection, so a host file alone shows what its user gets. On nix-darwin and NixOS hosts that means one `home-manager = { useGlobalPkgs; useUserPackages; backupFileExtension = "hm-backup"; extraSpecialArgs = { inherit inputs; }; }` block, then `home-manager.users.<name>` with an `imports` list of `modules/home/*.nix` layers, `home.stateVersion`, and host-specific settings. `bambi`, `coder`, and `figment` import the same layers at the top level of their standalone Home Manager configs. Keep the layer order `base` → `darwin` → `dev` → extras: `home.packages` order follows import order, and changing it changes the derivation hash without changing the package set. Inside them, use `config.home.homeDirectory`, not `config.machine.*`: the `machine` options exist at the system level, not in the HM module scope on Darwin/NixOS.
 
 | Layer | Contents | Imported by |
 | --- | --- | --- |
-| `modules/shared/nix.nix` | Lix, flakes, `accept-flake-config`, `warn-dirty` | `modules/darwin/defaults.nix`, `modules/nixos/defaults.nix`, `coder` |
+| `modules/shared/nix.nix` | Lix, flakes, `accept-flake-config`, `warn-dirty` | `modules/darwin/defaults.nix`, `modules/nixos/defaults.nix`, `bambi`, `coder`, `figment` |
 | `modules/home/base.nix` | identity, fish (abbrs, functions, key binds, solarized colors), git, gpg, tmux, my-prompt, `xdg.enable` and the shared session variables/PATH, direnv, ripgrep, bat, eza (fish functions; HM's eza aliases off), fzf (atuin owns Ctrl-R), attic-client, atuin, nh, uv, the agenix Home Manager module and CLI, and the core CLI package set (including `zmx`) | every host |
 | `modules/home/darwin.nix` | copyApps, `nh.darwinFlake`, Ghostty and `toggle-solarized`, macOS session variables, abbrs, and Emacs.app PATH entries, and the macOS workstation package set | both Darwin hosts |
-| `modules/home/dev.nix` | k9s (`packages/k9s.nix`), zoxide (`j`), XDG-relocated language toolchain variables, and dev tooling: Go, Node, Python, the fenix Rust toolchain, language servers, Docker/Kubernetes/AWS CLIs | `beckbook-pro`, `mac-h99xrph3j9`, `coder` |
+| `modules/home/dev.nix` | k9s (`packages/k9s.nix`), zoxide (`j`), XDG-relocated language toolchain variables, and dev tooling: Go, Node, Python, the fenix Rust toolchain, language servers, Docker/Kubernetes/AWS CLIs | `beckbook-pro`, `mac-h99xrph3j9`, `bambi`, `coder`, `figment` |
 
-`home.stateVersion` is set in each host file, never in a shared layer: `25.05` on both Darwin hosts and `coder`, `26.05` on `sweetums`. Settings that differ per host (e.g. `custom.git.extras.enable`, off on `coder`) are set in the narrower layer or host file rather than overridden with `mkForce`.
+`home.stateVersion` is set in each host file, never in a shared layer: `25.05` on both Darwin hosts, `bambi`, `coder`, and `figment`; `26.05` on `sweetums`. Settings that differ per host (e.g. `custom.git.extras.enable`, off on `coder`) are set in the narrower layer or host file rather than overridden with `mkForce`.
 
 `flake.nix` applies one overlay list, `hostOverlays`, to every host's `pkgs`, so a shared layer can use any overlaid package. Darwin hosts are built with `mkDarwin <hostname>`, which also pulls in `nix-config-private.darwinModules.<hostname>`.
 
@@ -125,6 +127,8 @@ There is no shared Home Manager wiring module. Every host file spells out its ow
 - `mac-h99xrph3j9`: bridges `machine.username` and `machine.home` from the private module's `_module.args`. Uses `nix.settings.trusted-users = lib.mkAfter [ username ]` to add the work user. Excludes the `contexts` cask via `custom.homebrew.excludeCasks`. Uses the `datadog-pup` overlay and custom k9s views for Kubernetes work.
 - `sweetums` (NixOS): a KVM VPS booting via BIOS with GRUB on `/dev/vda`. `hardware-configuration.nix` was copied from the provider's install and should only change if the disk layout does. The host file holds the SSH public keys, shared by `root` and `chris`. `chris` has no password and gets passwordless sudo through `security.sudo.wheelNeedsPassword = false`. Home Manager runs as a NixOS module, so `just switch` applies system and user config together. The host imports only the `base` layer, plus a few packages and the headless git settings, all under `home-manager.users.<name>`. SSH hardening (disabling root login) is the planned next step. The same VPS ran Debian with a standalone `homeConfigurations.sweetums` until it was reinstalled with NixOS.
 - `coder`: pure Home Manager Linux host under `hosts/linux/coder`, shared by every Coder workspace. Imports `modules/shared/nix.nix`, `modules/home/base.nix`, `modules/home/dev.nix`, and `packages/bash.nix` directly. The host file adds `machine.username`/`machine.home` (`christopher-becker`), Coder-only packages (`delta`, `herdr`) in `home.packages`, headless git settings, and `custom.bash.fishHandoff.enable` (see the Coder login shell gotcha). Selected by hostname-independent `$CODER` detection in the `Justfile`.
+- `bambi`: pure Home Manager host under `hosts/linux/bambi`, selected by hostname. Imports `modules/shared/machine.nix`, `modules/shared/nix.nix`, `modules/home/base.nix`, `modules/home/dev.nix`, and `packages/bash.nix` directly, sets `machine.username`/`machine.home` (`chris`), and adds no packages of its own. Enables `custom.git.githubCredentialHelper` and keeps bash as the `/etc/passwd` login shell with `custom.bash.fishHandoff.enable`, for the same reason as `figment`. Its user key in `agenix-rules.nix` is RSA, so Home Manager agenix decrypts with `~/.ssh/id_rsa`.
+- `figment`: pure Home Manager host under `hosts/linux/figment` for a Debian 13 workstation with an NVIDIA RTX 5090, selected by hostname. Imports `modules/shared/machine.nix`, `modules/shared/nix.nix`, `modules/home/base.nix`, `modules/home/dev.nix`, and `packages/bash.nix` directly. Sets `machine.username`/`machine.home` (`chris`), adds `aria2`, `gitea-cli`, and `huggingface-hub`, points atuin at the self-hosted sync server, enables `custom.git.githubCredentialHelper`, and turns off Git and Jujutsu commit signing with `custom.git.signing.enable = false`. btop is wrapped to put a single host library, `/usr/lib/x86_64-linux-gnu/libnvidia-ml.so.1`, on `LD_LIBRARY_PATH`: Nix-built btop only searches the store, so it can't find the host driver's NVML otherwise, and exposing all of `/usr/lib` would mix the host's glibc-linked libraries into Nix binaries. The wrapper is `lib.hiPrio` because `base.nix` also installs plain btop. Keeps bash as the `/etc/passwd` login shell with `custom.bash.fishHandoff.enable`, since Home Manager can't change it and a nix-profile fish there breaks logins if the profile ever goes missing.
 
 ## Gotchas & Non-Obvious Patterns
 
@@ -154,11 +158,11 @@ Two modules consume secrets, and they decrypt with different keys:
 
 | Module | Wired in | Decrypts with | Output |
 | --- | --- | --- | --- |
-| Home Manager (`age.secrets` under `home-manager.users.<name>`, or top level on `coder`/`bambi`) | `modules/home/base.nix`, so every host | `~/.ssh/id_ed25519` (or `id_rsa`) | `$XDG_RUNTIME_DIR/agenix` on Linux, `$(getconf DARWIN_USER_TEMP_DIR)/agenix` on macOS |
+| Home Manager (`age.secrets` under `home-manager.users.<name>`, or top level on `bambi`/`coder`/`figment`) | `modules/home/base.nix`, so every host | `~/.ssh/id_ed25519` (or `id_rsa`) | `$XDG_RUNTIME_DIR/agenix` on Linux, `$(getconf DARWIN_USER_TEMP_DIR)/agenix` on macOS |
 | NixOS (`age.secrets` at system level) | `modules/nixos/defaults.nix` (`sweetums`) | `/etc/ssh/ssh_host_ed25519_key` | `/run/agenix`, owned by root unless `owner` is set |
 
 - **Pick the module by where the private key lives.** A secret is only decrypted on hosts that hold a private key matching one of its recipients. `sweetums`'s user has `authorized_keys` but no private key, so its secrets go through the NixOS module with `owner = config.machine.username`, encrypted to the `sweetums` host key.
-- **Recipient gaps.** `agenix-rules.nix` lists `chris@beckbook-pro`'s user key and the `sweetums` host key. The work Mac, `bambi`, and `coder` user keys are TODOs, so those hosts evaluate but decrypt nothing until their keys are added and `just secret-rekey` is run. Darwin has no system-level agenix module; uncomment `inputs.agenix.darwinModules.default` in `mkDarwin` if a launchd daemon needs one.
+- **Recipient gaps.** `agenix-rules.nix` lists the user keys for `beckbook-pro`, the work Mac, `bambi`, and `coder`, plus the `sweetums` host key. `figment`'s user key is not a recipient yet, so it evaluates but decrypts nothing until its key is added and `just secret-rekey` is run. Darwin has no system-level agenix module; uncomment `inputs.agenix.darwinModules.default` in `mkDarwin` if a launchd daemon needs one.
 - **Keep an editing key.** Every secret should include a user key you hold, or nobody can run `agenix -e` on it again.
 - **Rekey after recipient changes.** Changing a key in `agenix-rules.nix` doesn't touch existing `.age` files. `just secret-rekey` re-encrypts them, and needs a key that can decrypt each one.
 - **New `.age` files must be `git add`ed** before a flake build can see them.
@@ -196,7 +200,7 @@ The Coder agent reads the login shell out of `/etc/passwd` and runs its own plum
 - Template scripts **without a shebang** are piped to the login shell on stdin. Coder's default startup script is `set -e` plus a comment; fish reads that as `set --erase` with no argument, exits 2, and the agent reports lifecycle `start_error` — the workspace shows "startup script failed" in the UI even though nothing of substance failed. Scripts *with* a shebang are unaffected, which is why every other template script ran fine.
 - Internal helpers are wrapped as `$SHELL -c 'cmd "$@"' -- args`. fish has no `$@`, so these exit 127. This kills devcontainer detection: `docker ps` fails, the container updater loop errors twice and stops for the life of the agent.
 
-`packages/bash.nix` therefore keeps bash as the login shell and defines `custom.bash.fishHandoff.enable`, which appends an `exec fish` to the end of `.bashrc` for interactive sessions only. The coder host enables it. Guards in that block (`$-`, a `__NIXCFG_FISH_HANDOFF` sentinel, `TERM`/`INSIDE_EMACS`, and a `command -v fish` existence check) are documented inline and are each load-bearing — read the comment before trimming any of them.
+`packages/bash.nix` therefore keeps bash as the login shell and defines `custom.bash.fishHandoff.enable`, which appends an `exec fish` to the end of `.bashrc` for interactive sessions only. The `bambi`, `coder`, and `figment` hosts enable it. Guards in that block (`$-`, a `__NIXCFG_FISH_HANDOFF` sentinel, `TERM`/`INSIDE_EMACS`, and a `command -v fish` existence check) are documented inline and are each load-bearing — read the comment before trimming any of them.
 
 **Nix cannot own the `/etc/passwd` entry.** `chsh` is outside the Home Manager activation, so `just login-shell-bash` exists to set it and must be re-run after a workspace rebuild resets the passwd entry. Until it runs, the handoff is inert and fish is still the login shell.
 
@@ -213,7 +217,7 @@ Unrelated but adjacent: Coder modules that append to shell profiles fail on this
 - **`stateVersion`.** `sweetums` was raised from the installer's `23.11` to `26.05` before it ran any stateful service (the two built byte-identical systems). Don't change it again without reading the release notes.
 
 ### Machine options: username/home
-`modules/shared/machine.nix` defines darwin/Home Manager options for `machine.username` and `machine.home`. `beckbook-pro`, `sweetums`, and `coder` set them directly; `mac-h99xrph3j9` bridges them from the private module's `_module.args`. All modules that need the username or home directory read `config.machine.username` or `config.machine.home`.
+`modules/shared/machine.nix` defines darwin/Home Manager options for `machine.username` and `machine.home`. `beckbook-pro`, `sweetums`, `bambi`, `coder`, and `figment` set them directly; `mac-h99xrph3j9` bridges them from the private module's `_module.args`. All modules that need the username or home directory read `config.machine.username` or `config.machine.home`.
 
 ### Ghostty theme override
 `modules/home/darwin.nix` configures Ghostty with `config-file = "?theme-override.ghostty"` — the `?` makes the config file optional. The `toggle-solarized` fish function creates/deletes `~/.config/ghostty/theme-override.ghostty` to switch between Solarized Dark and Light. Don't remove this without understanding the toggle mechanism.
