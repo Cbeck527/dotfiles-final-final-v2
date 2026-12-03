@@ -18,6 +18,12 @@
     description = "Enable additional Git-adjacent tools like Git LFS, Jujutsu, and Delta.";
   };
 
+  options.custom.git.signing.enable = lib.mkOption {
+    type = lib.types.bool;
+    default = true;
+    description = "Sign Git and Jujutsu commits with the identity GPG key.";
+  };
+
   config = {
     programs.git = {
       enable = true;
@@ -121,7 +127,7 @@
         };
       };
 
-      signing = {
+      signing = lib.mkIf config.custom.git.signing.enable {
         key = config.identity.gpgKey;
         format = "openpgp";
         signByDefault = true;
@@ -185,7 +191,7 @@
           editor = "emacsclient";
         };
 
-        signing = {
+        signing = lib.mkIf config.custom.git.signing.enable {
           behavior = "own";
           backend = "gpg";
           key = config.identity.gpgKey;

@@ -15,7 +15,12 @@ let
   # Host keys (/etc/ssh/ssh_host_ed25519_key.pub), for system-level secrets
   sweetums = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIF6e/+yORAv3DkHmvC4gBc6aUiiqxo7AvP0Uu+ik9CPw";
 
-  users = [ chris-beckbook-pro chris-bambi chris-mac-h99xrph3j9 christopher-becker-coder ];
+  users = [
+    chris-beckbook-pro
+    chris-bambi
+    chris-mac-h99xrph3j9
+    christopher-becker-coder
+  ];
 in
 {
   # attic push token for nix.cmb.software (modules/home/base.nix)
