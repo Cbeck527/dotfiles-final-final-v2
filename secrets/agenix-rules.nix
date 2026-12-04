@@ -4,6 +4,8 @@
 # it at activation depends on which module consumes it:
 #   - Home Manager `age.secrets` (every host): the user's ~/.ssh/id_ed25519
 #   - NixOS `age.secrets` (sweetums): the host's /etc/ssh/ssh_host_ed25519_key
+#   - system-manager units (thumper): the host's /etc/ssh/ssh_host_ed25519_key,
+#     read by root oneshots such as k3s-config in modules/system-manager/k3s.nix
 
 let
   # After adding or removing a key here, run `just secret-rekey`.
@@ -14,6 +16,7 @@ let
 
   # Host keys (/etc/ssh/ssh_host_ed25519_key.pub), for system-level secrets
   sweetums = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIF6e/+yORAv3DkHmvC4gBc6aUiiqxo7AvP0Uu+ik9CPw";
+  thumper = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIF3GHRQYdEOH12v5z1vWiGdEj5FMbfAlmwrIOTrjoOEA";
 
   users = [
     chris-beckbook-pro
@@ -25,4 +28,11 @@ in
 {
   # attic push token for nix.cmb.software (modules/home/base.nix)
   "attic-token.age".publicKeys = users;
+
+  # k3s config.yaml (node-ip), decrypted with thumper's host key by
+  # modules/system-manager/k3s.nix. beckbook-pro keeps an editing key.
+  "thumper-k3s-config.age".publicKeys = [
+    thumper
+    chris-beckbook-pro
+  ];
 }

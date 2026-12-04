@@ -23,6 +23,11 @@
     packages = with pkgs; [
       gitea-cli
     ];
+
+    # k3s's kubectl, first on PATH from system-manager, reads the root-only
+    # /etc/rancher/k3s/k3s.yaml whenever KUBECONFIG is unset, never
+    # ~/.kube/config. The copy there is made by hand (see AGENTS.md).
+    sessionVariables.KUBECONFIG = "${config.home.homeDirectory}/.kube/config";
   };
 
   # only true on darwin by default
