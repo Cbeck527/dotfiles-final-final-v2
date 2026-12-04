@@ -15,7 +15,7 @@ Current flake outputs define two Darwin hosts, one NixOS host, and four pure Hom
 - `figment` (Debian Linux workstation)
 - `thumper` (bare-metal Debian Linux)
 
-All hosts are declared in `flake.nix`. Darwin hosts build `aarch64-darwin` systems, `nixosConfigurations.sweetums` builds an `x86_64-linux` NixOS system, and `bambi`, `coder`, `figment`, and `thumper` build `x86_64-linux` Home Manager activation packages.
+All hosts are declared in `flake.nix`. Darwin hosts build `aarch64-darwin` systems, `nixosConfigurations.sweetums` builds an `x86_64-linux` NixOS system, and `bambi`, `coder`, `figment`, and `thumper` build `x86_64-linux` Home Manager activation packages. `thumper` also has a system-manager config, `systemConfigs.thumper`, for system-level systemd units and `/etc` files.
 
 ## Repository Layout
 
@@ -25,14 +25,16 @@ All hosts are declared in `flake.nix`. Darwin hosts build `aarch64-darwin` syste
 - `hosts/darwin/<hostname>/default.nix`: nix-darwin host-specific configuration entry points
 - `hosts/nixos/<hostname>/default.nix`: NixOS host-specific configuration entry points, next to that host's `hardware-configuration.nix`
 - `hosts/linux/<hostname>/default.nix`: pure Home Manager host-specific configuration entry points for non-NixOS Linux (`coder` is keyed by environment, not hostname)
+- `hosts/system-manager/<hostname>/default.nix`: system-manager (system-level) entry points for non-NixOS Linux hosts, alongside the same host's `hosts/linux/<hostname>`
 - `modules/shared/machine.nix`: shared options for `machine.username` and `machine.home`
 - `modules/shared/identity.nix`: shared identity options consumed by Git and GPG modules
-- `modules/shared/nix.nix`: Nix settings common to every host (Lix, flakes, `accept-flake-config`, `warn-dirty`); imported by nix-darwin, NixOS, and standalone Home Manager alike
+- `modules/shared/nix.nix`: Nix settings common to every host (Lix, flakes, `accept-flake-config`, `warn-dirty`); imported by nix-darwin, NixOS, system-manager, and standalone Home Manager alike
 - `modules/home/base.nix`, `modules/home/dev.nix`, `modules/home/darwin.nix`: Home Manager layers (see Configuration layers)
 - `modules/darwin/defaults.nix`, `modules/darwin/homebrew.nix`, `modules/darwin/services.nix`, `modules/darwin/emacs-macport.nix`: Darwin-only system modules
 - `modules/darwin/user.nix`: the primary macOS user account (`home`, `description`), built from `config.machine.*`
 - `modules/nixos/defaults.nix`: shared NixOS system settings (trusted users, GC, no channels, `git`/`just`, the agenix NixOS module)
 - `modules/nixos/user.nix`: the primary NixOS user account, built from `config.machine.*` (wheel, fish login shell, no password)
+- `modules/system-manager/defaults.nix`: settings every system-manager host shares (Lix as `nix.package`; `/etc/nix` and accounts left to the host)
 - `packages/git.nix`, `packages/gpg.nix`, `packages/tmux.nix`, `packages/fish.nix`, `packages/bash.nix`, `packages/my-prompt.nix`, `packages/k9s.nix`: reusable Home Manager program modules
 - `packages/llms/default.nix`, `packages/llms/pi.nix`, `packages/llms/omp.nix`: shared LLM CLI package setup
 - `packages/gitea-cli.nix`, `packages/datadog-pup.nix`: `callPackage`-style derivations, exposed through the overlays of the same name in `flake.nix`
@@ -41,15 +43,16 @@ All hosts are declared in `flake.nix`. Darwin hosts build `aarch64-darwin` syste
 - `etc/doc/`: documentation assets
 - `installer/`: Cloudflare Worker that renders the bootstrap script served at `dotfiles.cmb.software` (TypeScript, its own `flake.nix` and pnpm workspace; see `installer/README.md`)
 
-Keep new config split by evaluation type and concern. Darwin system behavior belongs in `modules/darwin/*.nix`, NixOS system behavior belongs in `modules/nixos/*.nix`, Home Manager configuration belongs in the `modules/home/*.nix` layer that matches which hosts should get it (each host file imports its layers explicitly), reusable Home Manager program modules belong in `packages/*.nix`, custom package derivations belong in `packages/<name>.nix` (wired up via an overlay in `flake.nix`), shared options belong in `modules/shared/*.nix`, and host-specific choices belong in `hosts/<eval-type>/<hostname>/default.nix`.
+Keep new config split by evaluation type and concern. Darwin system behavior belongs in `modules/darwin/*.nix`, NixOS system behavior belongs in `modules/nixos/*.nix`, system-level behavior for non-NixOS Linux belongs in `modules/system-manager/*.nix`, Home Manager configuration belongs in the `modules/home/*.nix` layer that matches which hosts should get it (each host file imports its layers explicitly), reusable Home Manager program modules belong in `packages/*.nix`, custom package derivations belong in `packages/<name>.nix` (wired up via an overlay in `flake.nix`), shared options belong in `modules/shared/*.nix`, and host-specific choices belong in `hosts/<eval-type>/<hostname>/default.nix`.
 
 ## Commands
 Use `just` from the repository root.
 
-- `just switch`: apply the current host configuration. On Darwin, this runs `darwin-rebuild` in switch mode; on NixOS (detected by `/etc/NIXOS`), it runs `sudo nixos-rebuild switch`; on other Linux, it builds `.#homeConfigurations.<hostname>.activationPackage` and runs `./result/activate`.
+- `just switch`: apply the current host configuration. On Darwin, this runs `darwin-rebuild` in switch mode; on NixOS (detected by `/etc/NIXOS`), it runs `sudo nixos-rebuild switch`; on other Linux, it builds `.#homeConfigurations.<hostname>.activationPackage` and runs `./result/activate`, then, if `systemConfigs.<hostname>` exists, runs `system-manager switch --sudo`.
 - `just deploy <host> <user@address>`: switch a NixOS host over SSH from another machine. Evaluation happens locally (so the private input resolves with local credentials); building and activation happen on the target.
-- `just check`: run `nix flake check`
-- `just build`: build the current host's Darwin system, NixOS system, or Home Manager activation package
+- `just check`: run `nix flake check`, then evaluate (not build) every `systemConfigs` entry, which `nix flake check` skips
+- `just build`: build the current host's Darwin system, NixOS system, or Home Manager activation package, plus `result-system` for a host with a system-manager config
+- `nix run --inputs-from . system-manager -- deactivate --sudo`: roll back system-manager, removing the `/etc` files and units it installed (see the system-manager gotcha)
 - `just fmt`: format `*.nix` files with `nix fmt`
 - `just coder-bootstrap`: install Lix and clone this repo to `~/.config/nix-config` on a fresh Coder workspace (see Coder workspace detection)
 - `just login-shell-bash`: point the `/etc/passwd` login shell at `/bin/bash` (Linux; see the Coder login shell gotcha). Refuses to run until the fish handoff is linked into `~/.bashrc`.
@@ -85,6 +88,7 @@ The main inputs currently include:
 - `my-prompt` (prompt binary, with its own Cachix cache)
 - `attic` (attic-client)
 - `agenix` (age-encrypted secrets; follows our `nixpkgs`)
+- `system-manager` (system-level units for non-NixOS Linux; follows our `nixpkgs`, see the system-manager gotcha)
 - private `nix-config-private`
 
 ### Overlays
@@ -104,7 +108,7 @@ There is no shared Home Manager wiring module. Every host file spells out its ow
 
 | Layer | Contents | Imported by |
 | --- | --- | --- |
-| `modules/shared/nix.nix` | Lix, flakes, `accept-flake-config`, `warn-dirty` | `modules/darwin/defaults.nix`, `modules/nixos/defaults.nix`, `bambi`, `coder`, `figment`, `thumper` |
+| `modules/shared/nix.nix` | Lix, flakes, `accept-flake-config`, `warn-dirty` | `modules/darwin/defaults.nix`, `modules/nixos/defaults.nix`, `modules/system-manager/defaults.nix`, `bambi`, `coder`, `figment`, `thumper` |
 | `modules/home/base.nix` | identity, fish (abbrs, functions, key binds, solarized colors), git, gpg, tmux, my-prompt, `xdg.enable` and the shared session variables/PATH, direnv, ripgrep, bat, eza (fish functions; HM's eza aliases off), fzf (atuin owns Ctrl-R), attic-client, atuin, nh, uv, the agenix Home Manager module and CLI, and the core CLI package set (including `zmx`) | every host |
 | `modules/home/darwin.nix` | copyApps, `nh.darwinFlake`, Ghostty and `toggle-solarized`, macOS session variables, abbrs, and Emacs.app PATH entries, and the macOS workstation package set | both Darwin hosts |
 | `modules/home/dev.nix` | k9s (`packages/k9s.nix`), zoxide (`j`), XDG-relocated language toolchain variables, and dev tooling: Go, Node, Python, the fenix Rust toolchain, language servers, Docker/Kubernetes/AWS CLIs | `beckbook-pro`, `mac-h99xrph3j9`, `bambi`, `coder`, `figment`, `thumper` |
@@ -130,7 +134,7 @@ There is no shared Home Manager wiring module. Every host file spells out its ow
 - `coder`: pure Home Manager Linux host under `hosts/linux/coder`, shared by every Coder workspace. Imports `modules/shared/nix.nix`, `modules/home/base.nix`, `modules/home/dev.nix`, and `packages/bash.nix` directly. The host file adds `machine.username`/`machine.home` (`christopher-becker`), Coder-only packages (`delta`, `herdr`) in `home.packages`, headless git settings, and `custom.bash.fishHandoff.enable` (see the Coder login shell gotcha). Selected by hostname-independent `$CODER` detection in the `Justfile`.
 - `bambi`: pure Home Manager host under `hosts/linux/bambi`, selected by hostname. Imports `modules/shared/machine.nix`, `modules/shared/nix.nix`, `modules/home/base.nix`, `modules/home/dev.nix`, and `packages/bash.nix` directly, sets `machine.username`/`machine.home` (`chris`), and adds no packages of its own. Enables `custom.git.githubCredentialHelper` and keeps bash as the `/etc/passwd` login shell with `custom.bash.fishHandoff.enable`, for the same reason as `figment`. Its user key in `agenix-rules.nix` is RSA, so Home Manager agenix decrypts with `~/.ssh/id_rsa`.
 - `figment`: pure Home Manager host under `hosts/linux/figment` for a Debian 13 workstation with an NVIDIA RTX 5090, selected by hostname. Imports `modules/shared/machine.nix`, `modules/shared/nix.nix`, `modules/home/base.nix`, `modules/home/dev.nix`, and `packages/bash.nix` directly. Sets `machine.username`/`machine.home` (`chris`), adds `aria2`, `gitea-cli`, and `huggingface-hub`, points atuin at the self-hosted sync server, enables `custom.git.githubCredentialHelper`, and turns off Git and Jujutsu commit signing with `custom.git.signing.enable = false`. btop is wrapped to put a single host library, `/usr/lib/x86_64-linux-gnu/libnvidia-ml.so.1`, on `LD_LIBRARY_PATH`: Nix-built btop only searches the store, so it can't find the host driver's NVML otherwise, and exposing all of `/usr/lib` would mix the host's glibc-linked libraries into Nix binaries. The wrapper is `lib.hiPrio` because `base.nix` also installs plain btop. Keeps bash as the `/etc/passwd` login shell with `custom.bash.fishHandoff.enable`, since Home Manager can't change it and a nix-profile fish there breaks logins if the profile ever goes missing.
-- `thumper`: pure Home Manager host under `hosts/linux/thumper` for a bare-metal Debian 13 machine with Lix from the Lix installer, selected by hostname. It combines `bambi` and `sweetums`. Like `bambi`, it imports `modules/shared/machine.nix`, `modules/shared/nix.nix`, `modules/home/base.nix`, `modules/home/dev.nix`, and `packages/bash.nix` directly, sets `machine.username`/`machine.home` (`chris`), enables `custom.git.githubCredentialHelper`, and keeps bash as the `/etc/passwd` login shell with `custom.bash.fishHandoff.enable`. Like `figment`, it turns off Git and Jujutsu commit signing with `custom.git.signing.enable = false`. From `sweetums` it takes `gitea-cli` and the weekly GC (`Sun 02:00`, `--delete-older-than 30d`), which runs as Home Manager's `nix.gc` systemd user timer: it only expires this user's profile generations, and needs `loginctl enable-linger` to fire on schedule. `sweetums`'s system settings (sshd, sudo, `trusted-users`, substituters, `keep-*`, store optimisation) have no Home Manager equivalent, so this repo doesn't manage them; Nix's belong in `/etc/nix/nix.custom.conf`. `home.stateVersion` is `26.11`, the Home Manager release at its first activation.
+- `thumper`: pure Home Manager host under `hosts/linux/thumper` for a bare-metal Debian 13 machine with Lix from the Lix installer, selected by hostname. It combines `bambi` and `sweetums`. Like `bambi`, it imports `modules/shared/machine.nix`, `modules/shared/nix.nix`, `modules/home/base.nix`, `modules/home/dev.nix`, and `packages/bash.nix` directly, sets `machine.username`/`machine.home` (`chris`), enables `custom.git.githubCredentialHelper`, and keeps bash as the `/etc/passwd` login shell with `custom.bash.fishHandoff.enable`. Like `figment`, it turns off Git and Jujutsu commit signing with `custom.git.signing.enable = false`. From `sweetums` it takes `gitea-cli` and the weekly GC (`Sun 02:00`, `--delete-older-than 30d`), which runs as Home Manager's `nix.gc` systemd user timer: it only expires this user's profile generations, and needs `loginctl enable-linger` to fire on schedule. System-level config is `systemConfigs.thumper` (`hosts/system-manager/thumper`), which `just switch` applies after Home Manager; so far it holds only system-manager's own target and PATH profile. sshd, sudo, accounts, `/etc/nftables.conf`, and `/etc/nix` stay hand-managed: `sweetums`'s Nix settings (`trusted-users`, substituters, `keep-*`, store optimisation) belong in `/etc/nix/nix.custom.conf`. `just update` fails on thumper, because its user has no SSH key to fetch `nix-config-private`; `nix flake update` naming every other input works, since Lix reuses the private input's lock entry without fetching it. `home.stateVersion` is `26.11`, the Home Manager release at its first activation.
 
 ## Gotchas & Non-Obvious Patterns
 
@@ -213,10 +217,23 @@ Unrelated but adjacent: Coder modules that append to shell profiles fail on this
 - **No channels.** `nix.channel.enable = false` in `modules/nixos/defaults.nix`; `NIX_PATH` resolves `nixpkgs` through the flake registry (`nixpkgs=flake:nixpkgs`), which `nixosSystem` pins to this flake's `nixpkgs` input.
 - **`nixpkgs-unstable`.** NixOS hosts build from the same `nixpkgs-unstable` input as everything else, not from a stable `nixos-YY.MM` branch.
 - **Builds on the target don't see the flake's extra caches.** `nixConfig.extra-substituters` only applies when Nix evaluates the flake locally. `just deploy` builds on the target through its own daemon, so a cache an input needs must also be in the host's `nix.settings.substituters`/`trusted-public-keys` (`sweetums` adds `my-prompt.cachix.org`). The first deploy after adding a cache still builds without it, since the daemon only reads the new `nix.conf` once that generation is active.
-- **Cached inputs must not `follows` our nixpkgs.** An input's CI cache only holds builds made against that input's own locked nixpkgs. `my-prompt` therefore has no `inputs.nixpkgs.follows` in `flake.nix`; adding one changes its derivation and every host compiles it from source again.
+- **Cached inputs must not `follows` our nixpkgs.** An input's CI cache only holds builds made against that input's own locked nixpkgs. `my-prompt` therefore has no `inputs.nixpkgs.follows` in `flake.nix`; adding one changes its derivation and every host compiles it from source again. `system-manager` is the deliberate exception (see the system-manager gotcha).
 - **Fish is the login shell.** Unlike the `coder` host, nothing on a NixOS host runs plumbing through the login shell from `/etc/passwd`, so `modules/nixos/user.nix` sets fish directly and `custom.bash.fishHandoff` is not used.
 - **No password on the primary user.** `modules/nixos/user.nix` sets none, so each host must either set `security.sudo.wheelNeedsPassword = false` or give the user a `hashedPassword`; otherwise `sudo` is unusable.
 - **`stateVersion`.** `sweetums` was raised from the installer's `23.11` to `26.05` before it ran any stateful service (the two built byte-identical systems). Don't change it again without reading the release notes.
+
+### system-manager (thumper)
+`systemConfigs.<host>` applies NixOS-style modules (`systemd.services`, `environment.etc`, nixpkgs' NixOS service modules) to a non-NixOS host with [system-manager](https://github.com/numtide/system-manager).
+
+- **What it adds to the host.** Besides the units a config declares: `/etc/profile.d/system-manager-path.sh` and `/etc/environment.d/10-system-manager.conf` put `/run/system-manager/sw/bin` on PATH for login shells and systemd user sessions, ahead of Home Manager's profile and Debian's directories, with `/run/wrappers/bin` ahead of it in login shells; a tmpfiles rule links `/run/current-system` to `/run/system-manager`; and `/run/wrappers/bin` holds setuid `mount`/`umount` wrappers. Anything in `environment.systemPackages` lands in `sw/bin`, ahead of Debian's and Home Manager's binaries.
+- **userborn is off.** system-manager enables it by default, and it rewrites `/etc/passwd`, `/etc/group`, and `/etc/shadow` on every switch and boot: NixOS's root and nobody (root's shell becomes `/run/system-manager/sw/bin/bash`), a new `wheel` group, re-sorted files. `modules/system-manager/defaults.nix` turns it off, so `users.users`/`users.groups` declarations do nothing: use `DynamicUser` for services, and create any static account by hand. root's and nobody's shells are set to Debian's paths anyway, because system-manager would otherwise install bash, sh, and nologin into `sw/bin`. The engine still tries to restart `userborn.service` on every switch and logs `ERROR ... Unit userborn.service not found`; that is expected.
+- **Overlays go through `makeSystemConfig`'s `overlays` argument.** The `nixpkgs.overlays` module option is typed `listOf anything`, whose merge forces each overlay's attribute values, so any `prev.callPackage` overlay recurses infinitely.
+- **`allowUnsupportedNixpkgs = true`.** system-manager `main` declares nixpkgs 26.11 while `nixpkgs-unstable` is 27.05. Remove it once system-manager catches up: without it, eval fails with "meant to be used with nixpkgs ..." only while it is still needed.
+- **`nix.enable = false`.** Keeps system-manager away from `/etc/nix` (the Lix installer's `nix.conf` and `nix.custom.conf`). `nix.package` (Lix, from `modules/shared/nix.nix`) still decides which Nix units get on their PATH.
+- **Units get a Nix-only PATH**, without `/usr/bin` or `/usr/sbin`. Add tools with `systemd.services.<name>.path`.
+- **It follows our nixpkgs**, unlike other cached inputs, so system services come from the same nixpkgs that `just update-nix` moves (`system-manager` is in its group). The cost: the profile bundles `system-manager-engine`, a Rust build that compiles locally once per nixpkgs bump. The CLI that `just switch` runs (`nix run --inputs-from .`) uses the input's own lock and is substituted from `cache.numtide.com`.
+- **Rollback.** `nix run --inputs-from . system-manager -- deactivate --sudo` removes the `/etc` files and units. It leaves an empty `/etc/systemd/system/system-manager.target.wants/`, and `/run/current-system`, `/run/system-manager`, and `/run/wrappers` until the next reboot.
+- **`nix flake check` skips `systemConfigs`**, so `just check` evaluates their `drvPath`s separately, without building them.
 
 ### Machine options: username/home
 `modules/shared/machine.nix` defines darwin/Home Manager options for `machine.username` and `machine.home`. `beckbook-pro`, `sweetums`, `bambi`, `coder`, `figment`, and `thumper` set them directly; `mac-h99xrph3j9` bridges them from the private module's `_module.args`. All modules that need the username or home directory read `config.machine.username` or `config.machine.home`.
@@ -243,7 +260,7 @@ Both `nix.settings.keep-outputs` and `nix.settings.keep-derivations` are set to 
 ## Validation
 There is no separate test suite in this repository.
 
-- Minimum validation for config changes: `just check`. It does **not** evaluate `darwinConfigurations` (`nix flake check` skips that output), so a broken Darwin host passes; also run `nix eval --raw .#darwinConfigurations.<host>.system.drvPath`. `mac-h99xrph3j9` only evaluates on a machine with access to the private repos its private module fetches; elsewhere, eval individual options (`config.home-manager.users`, `config.homebrew.casks`) and leave the full build to the work machine.
+- Minimum validation for config changes: `just check`. It evaluates `systemConfigs` but does not build them. It does **not** evaluate `darwinConfigurations` (`nix flake check` skips that output), so a broken Darwin host passes; also run `nix eval --raw .#darwinConfigurations.<host>.system.drvPath`. `mac-h99xrph3j9` only evaluates on a machine with access to the private repos its private module fetches; elsewhere, eval individual options (`config.home-manager.users`, `config.homebrew.casks`) and leave the full build to the work machine.
 - Refactors that should not change behavior: compare each host's top-level `drvPath` before and after. Identical paths prove a no-op; otherwise use `nix-diff` on the two `.drv` files. Moving `home.packages` between layers, or reordering a host's Home Manager `imports`, reorders `buildEnv` paths and changes the hash without changing the set — compare sorted package names to confirm.
 - Safer pre-apply validation: `just build`
 - Run `just fmt` after editing Nix files
