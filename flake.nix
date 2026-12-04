@@ -69,6 +69,17 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
+    # System-level config (systemd units, /etc) for non-NixOS Linux hosts.
+    # Follows our nixpkgs so k3s and the runner come from the same package set
+    # as everything else. The cost: the profile bundles system-manager-engine,
+    # which is then compiled locally once per nixpkgs bump. The CLI that `just
+    # switch` runs (`nix run --inputs-from .`) uses the input's own lock and
+    # comes from cache.numtide.com.
+    system-manager = {
+      url = "github:numtide/system-manager";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
     # private config with sensitive information
     nix-config-private.url = "git+ssh://git@github.com/cbeck527/nix-config-private.git";
   };
@@ -236,6 +247,24 @@
           extraSpecialArgs = { inherit inputs; };
           modules = [
             ./hosts/linux/coder/default.nix
+          ];
+        };
+      };
+
+      # System-level config for non-NixOS Linux hosts (system-manager). The same
+      # host's user config stays in homeConfigurations.
+      systemConfigs = {
+        thumper = inputs.system-manager.lib.makeSystemConfig {
+          # system-manager main still declares nixpkgs 26.11 while
+          # nixpkgs-unstable is 27.05. Remove once it catches up: eval fails
+          # with "meant to be used with nixpkgs ..." only while it is needed.
+          allowUnsupportedNixpkgs = true;
+          # Not `nixpkgs.overlays` in a module: system-manager types that option
+          # `listOf anything`, whose merge forces each overlay's attribute
+          # values, so any `prev.callPackage` overlay recurses infinitely.
+          overlays = hostOverlays;
+          modules = [
+            ./hosts/system-manager/thumper/default.nix
           ];
         };
       };

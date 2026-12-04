@@ -21,7 +21,7 @@ linux_build_attr := if is_nixos == "true" { ".#nixosConfigurations." + target + 
 # Build and apply using local private config
 mod local
 
-NIX_CHANNELS := "nixpkgs treefmt-nix"
+NIX_CHANNELS := "nixpkgs treefmt-nix system-manager"
 HOME_CHANNELS := "home-manager"
 OSX_CHANNELS := "nix-darwin nix-homebrew homebrew-core homebrew-cask"
 EXTRA_CHANNELS := "fenix my-prompt attic agenix nix-config-private"
@@ -47,6 +47,10 @@ switch:
     # the NixOS/nix-darwin wrapper modules), so pass it through the env vars the
     # activation script reads directly.
     HOME_MANAGER_BACKUP_EXT=hm-backup HOME_MANAGER_BACKUP_OVERWRITE=1 ./result/activate
+    # System-level units, for hosts that also have a system-manager config
+    if [[ "$(nix eval --json .#systemConfigs --apply 'builtins.hasAttr "{{ target }}"')" == true ]]; then
+      nix run --inputs-from . system-manager -- switch --flake ".#{{ target }}" --sudo
+    fi
 
 # Deploy a NixOS host over SSH: evaluated here, built and activated on the target
 [group('build')]
@@ -63,11 +67,15 @@ _require-coder:
 [group('build')]
 check:
     nix flake check
+    # nix flake check skips systemConfigs; evaluate them without building
+    nix eval --json .#systemConfigs --apply 'builtins.mapAttrs (_: c: c.drvPath)' > /dev/null
 
 [linux]
 [group('build')]
 check:
     nix flake check
+    # nix flake check skips systemConfigs; evaluate them without building
+    nix eval --json .#systemConfigs --apply 'builtins.mapAttrs (_: c: c.drvPath)' > /dev/null
 
 # Build config for current hostname
 [macos]
@@ -78,7 +86,12 @@ build:
 [linux]
 [group('build')]
 build:
+    #!/usr/bin/env bash
+    set -euo pipefail
     nix build "{{ linux_build_attr }}"
+    if [[ "$(nix eval --json .#systemConfigs --apply 'builtins.hasAttr "{{ target }}"')" == true ]]; then
+      nix build ".#systemConfigs.{{ target }}" --out-link result-system
+    fi
 
 # Format the repository with treefmt
 [group('maintain')]
