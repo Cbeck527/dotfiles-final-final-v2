@@ -5,7 +5,8 @@
 #   - Home Manager `age.secrets` (every host): the user's ~/.ssh/id_ed25519
 #   - NixOS `age.secrets` (sweetums): the host's /etc/ssh/ssh_host_ed25519_key
 #   - system-manager units (thumper): the host's /etc/ssh/ssh_host_ed25519_key,
-#     read by root oneshots such as k3s-config in modules/system-manager/k3s.nix
+#     read by root oneshots: k3s-config in modules/system-manager/k3s.nix and
+#     github-runner-token in modules/system-manager/github-runner.nix
 
 let
   # After adding or removing a key here, run `agenix -r` from secrets/.
@@ -32,6 +33,14 @@ in
   # k3s config.yaml (node-ip), decrypted with thumper's host key by
   # modules/system-manager/k3s.nix. beckbook-pro keeps an editing key.
   "thumper-k3s-config.age".publicKeys = [
+    thumper
+    chris-beckbook-pro
+  ];
+
+  # Fine-grained PAT the GitHub Actions runners register with, decrypted with
+  # thumper's host key by modules/system-manager/github-runner.nix.
+  # beckbook-pro keeps an editing key.
+  "thumper-github-runner.age".publicKeys = [
     thumper
     chris-beckbook-pro
   ];

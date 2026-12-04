@@ -3,6 +3,7 @@
   imports = [
     ../../../modules/system-manager/defaults.nix
     ../../../modules/system-manager/k3s.nix
+    ../../../modules/system-manager/github-runner.nix
   ];
 
   nixpkgs.hostPlatform = "x86_64-linux";
@@ -27,4 +28,30 @@
   # node-ip: with five addresses on eno1, k3s refuses to pick one. Encrypted
   # so the address stays out of this repo.
   custom.k3s.configAgeFile = ../../../secrets/thumper-k3s-config.age;
+
+  # GitHub Actions: one runner per repository, since personal accounts have no
+  # account-level runners. github-runner.nix makes each one ephemeral and gives
+  # it the token and an on-disk workspace. Both repositories are public, so
+  # their Actions settings require approval before any outside contributor's
+  # workflow runs: otherwise a fork's pull request could run code here.
+  custom.githubRunner.tokenAgeFile = ../../../secrets/thumper-github-runner.age;
+
+  services.github-runners = {
+    thumper-my-prompt = {
+      enable = true;
+      url = "https://github.com/Cbeck527/my-prompt";
+      extraLabels = [
+        "thumper"
+        "nix"
+      ];
+    };
+    thumper-skifree-wasm = {
+      enable = true;
+      url = "https://github.com/Cbeck527/skifree-wasm";
+      extraLabels = [
+        "thumper"
+        "nix"
+      ];
+    };
+  };
 }
