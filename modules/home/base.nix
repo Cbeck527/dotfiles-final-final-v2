@@ -221,6 +221,7 @@
     # global nix utilities
     agenix
     cachix
+    dix
 
     # Shell & Terminal
     btop
