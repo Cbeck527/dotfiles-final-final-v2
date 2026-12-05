@@ -8,6 +8,8 @@
 }:
 {
   imports = [
+    # Home Manager runs inside nix-darwin on this host (beckbook-pro runs it standalone)
+    inputs.home-manager.darwinModules.home-manager
     ../../../modules/shared/machine.nix
     ../../../modules/darwin/defaults.nix
     ../../../modules/darwin/homebrew.nix

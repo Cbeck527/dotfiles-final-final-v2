@@ -27,11 +27,36 @@ OSX_CHANNELS := "nix-darwin nix-homebrew homebrew-core homebrew-cask"
 EXTRA_CHANNELS := "fenix my-prompt attic agenix nix-config-private"
 LLM_CHANNELS := "llm-agents-nix"
 
-# Apply config for current hostname
+# Apply config for current hostname (dotfiles first, then the system)
 [macos]
 [group('build')]
 switch:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if {{ just_executable() }} _has-home-config; then
+      {{ just_executable() }} switch-home
+    fi
+    {{ just_executable() }} switch-system
+
+# Apply the nix-darwin system config (needs sudo)
+[macos]
+[group('build')]
+switch-system:
     sudo darwin-rebuild switch {{ impure }} --verbose --flake ".#{{ target }}" --fallback
+
+# Apply standalone Home Manager config for current hostname (no sudo)
+[macos]
+[group('build')]
+switch-home:
+    nix build ".#homeConfigurations.{{ target }}.activationPackage" --out-link result-home --fallback
+    # Standalone Home Manager has no `backupFileExtension` option, so pass it
+    # through the env vars the activation script reads directly.
+    HOME_MANAGER_BACKUP_EXT=hm-backup HOME_MANAGER_BACKUP_OVERWRITE=1 ./result-home/activate
+
+# Whether this host has a standalone Home Manager config (macOS hosts may embed it in nix-darwin instead)
+[private]
+_has-home-config:
+    @test "$(nix eval --raw '.#homeConfigurations' --apply 'c: if c ? "{{ target }}" then "yes" else "no"')" = yes
 
 [linux]
 [group('build')]
@@ -81,7 +106,12 @@ check:
 [macos]
 [group('build')]
 build:
+    #!/usr/bin/env bash
+    set -euo pipefail
     nix build ".#darwinConfigurations.{{ target }}.system"
+    if {{ just_executable() }} _has-home-config; then
+      nix build ".#homeConfigurations.{{ target }}.activationPackage" --out-link result-home
+    fi
 
 [linux]
 [group('build')]

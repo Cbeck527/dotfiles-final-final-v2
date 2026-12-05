@@ -128,7 +128,9 @@
           modules = [
             { nixpkgs.overlays = hostOverlays; }
             nix-homebrew.darwinModules.nix-homebrew
-            home-manager.darwinModules.home-manager
+            # Home Manager is not loaded here: hosts that embed it import
+            # home-manager.darwinModules.home-manager themselves, and the rest
+            # run it standalone from homeConfigurations.
             # System-level agenix secrets (decrypted with the Mac's
             # /etc/ssh/ssh_host_ed25519_key into /run/agenix), for launchd
             # daemons that run outside the user session. Off because
@@ -202,8 +204,25 @@
         };
       };
 
-      # Linux Home Manager configurations
+      # Standalone Home Manager configurations, keyed by hostname
       homeConfigurations = {
+        # Dotfiles for the beckbook-pro nix-darwin host, switched without sudo
+        beckbook-pro = home-manager.lib.homeManagerConfiguration {
+          pkgs = import inputs.nixpkgs {
+            system = "aarch64-darwin";
+            overlays = hostOverlays;
+            # Matches modules/darwin/defaults.nix, which this config can't see
+            config = {
+              allowUnfree = true;
+              allowUnfreePredicate = (_: true);
+            };
+          };
+          extraSpecialArgs = { inherit inputs; };
+          modules = [
+            ./hosts/darwin/beckbook-pro/home.nix
+          ];
+        };
+
         bambi = home-manager.lib.homeManagerConfiguration {
           pkgs = import inputs.nixpkgs {
             system = "x86_64-linux";

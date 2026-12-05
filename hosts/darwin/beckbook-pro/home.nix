@@ -1,0 +1,31 @@
+{ pkgs, ... }:
+{
+  # Standalone Home Manager for beckbook-pro: applied as the user with
+  # `just switch-home`, no sudo. The nix-darwin system in ./default.nix does not
+  # load the Home Manager module, so the two are switched separately.
+  imports = [
+    ../../../modules/home/base.nix
+    ../../../modules/home/darwin.nix
+    ../../../modules/home/dev.nix
+    ../../../packages/llms
+  ];
+
+  home.username = "chris";
+  home.homeDirectory = "/Users/chris";
+  home.stateVersion = "25.05";
+
+  # This host's user key is a recipient (secrets/agenix-rules.nix)
+  age.secrets.attic-token.enable = true;
+
+  programs.atuin = {
+    settings = {
+      sync_address = "https://shellsync.cmb.software";
+    };
+  };
+
+  home.packages = with pkgs; [
+    cowsay
+    fortune
+    ffmpeg
+  ];
+}
