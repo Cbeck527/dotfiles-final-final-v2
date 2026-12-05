@@ -8,8 +8,6 @@
   };
   targets.darwin.linkApps.enable = false;
 
-  programs.nh.darwinFlake = "${config.home.homeDirectory}/.config/nix-config/";
-
   programs.fish.interactiveShellInit = ''
     # Toggle solarized light/dark via ghostty config override
     function toggle-solarized --description "Toggle Ghostty between Solarized Dark/Light"

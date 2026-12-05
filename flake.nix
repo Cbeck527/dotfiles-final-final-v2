@@ -72,9 +72,9 @@
     # System-level config (systemd units, /etc) for non-NixOS Linux hosts.
     # Follows our nixpkgs so k3s and the runner come from the same package set
     # as everything else. The cost: the profile bundles system-manager-engine,
-    # which is then compiled locally once per nixpkgs bump. The CLI that `just
-    # switch` runs (`nix run --inputs-from .`) uses the input's own lock and
-    # comes from cache.numtide.com.
+    # which is then compiled locally once per nixpkgs bump. The CLI
+    # (`nix run --inputs-from . system-manager -- switch ...`) uses the input's
+    # own lock and comes from cache.numtide.com.
     system-manager = {
       url = "github:numtide/system-manager";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -136,7 +136,7 @@
             # daemons that run outside the user session. Off because
             # everything so far is per-user and goes through the Home Manager
             # module in modules/home/base.nix. If enabled, add the host's key
-            # to secrets/agenix-rules.nix and run `just secret-rekey`.
+            # to secrets/agenix-rules.nix and run `agenix -r` from secrets/.
             # inputs.agenix.darwinModules.default
             nix-config-private.darwinModules.${hostname}
             ./hosts/darwin/${hostname}/default.nix
@@ -204,10 +204,11 @@
         };
       };
 
-      # Standalone Home Manager configurations, keyed by hostname
+      # Standalone Home Manager configurations. Keys follow what `nh home` looks
+      # up on its own: `<user>@<hostname>`, then `<user>`.
       homeConfigurations = {
         # Dotfiles for the beckbook-pro nix-darwin host, switched without sudo
-        beckbook-pro = home-manager.lib.homeManagerConfiguration {
+        "chris@beckbook-pro" = home-manager.lib.homeManagerConfiguration {
           pkgs = import inputs.nixpkgs {
             system = "aarch64-darwin";
             overlays = hostOverlays;
@@ -223,7 +224,7 @@
           ];
         };
 
-        bambi = home-manager.lib.homeManagerConfiguration {
+        "chris@bambi" = home-manager.lib.homeManagerConfiguration {
           pkgs = import inputs.nixpkgs {
             system = "x86_64-linux";
             overlays = hostOverlays;
@@ -234,7 +235,7 @@
           ];
         };
 
-        figment = home-manager.lib.homeManagerConfiguration {
+        "chris@figment" = home-manager.lib.homeManagerConfiguration {
           pkgs = import inputs.nixpkgs {
             system = "x86_64-linux";
             overlays = hostOverlays;
@@ -245,7 +246,7 @@
           ];
         };
 
-        thumper = home-manager.lib.homeManagerConfiguration {
+        "chris@thumper" = home-manager.lib.homeManagerConfiguration {
           pkgs = import inputs.nixpkgs {
             system = "x86_64-linux";
             overlays = hostOverlays;
@@ -256,9 +257,10 @@
           ];
         };
 
-        # Shared config for every Coder workspace; workspace hostnames vary, so
-        # the Justfile selects this config when $CODER is set.
-        coder = home-manager.lib.homeManagerConfiguration {
+        # Shared config for every Coder workspace (hosts/linux/coder). Workspace
+        # hostnames are throwaway, so it is keyed by username alone, which
+        # `nh home` falls back to after `<user>@<hostname>`.
+        christopher-becker = home-manager.lib.homeManagerConfiguration {
           pkgs = import inputs.nixpkgs {
             system = "x86_64-linux";
             overlays = hostOverlays;

@@ -39,7 +39,7 @@ caches do not reuse a script rendered with different options. Only `GET /` and
 2. Reuse Nix/Lix if available; otherwise download the
    [official Lix installer](https://lix.systems/install/) and install with flakes,
    `trusted-users = root <current-user>`, `accept-flake-config = true`, and
-   `warn-dirty = false`, matching `just coder-bootstrap`. The installer uses
+   `warn-dirty = false`. The installer uses
    `--no-confirm`; sudo may still request your password. Existing installations
    are not upgraded or reconfigured.
 3. Load Nix into this shell, then clone the public repository over HTTPS to
@@ -71,8 +71,8 @@ for it before building; the Worker never receives credentials. The installer lea
 Lix installer; unusual containers without systemd need a manual Lix installation
 first.
 
-Activation is manual. The script prints commands that work before `just` or
-`darwin-rebuild` is on PATH. For Coder it also prints the bash login-shell step after Home Manager activation. It does not install Homebrew,
+Activation is manual. The script prints commands that work before `nh` or
+`darwin-rebuild` is on PATH. On `beckbook-pro`, whose Home Manager runs standalone, it also prints a `home-manager switch` for after the system switch. For Coder it also prints `scripts/login-shell-bash.sh` after Home Manager activation. It does not install Homebrew,
 activate dotfiles, or change the login shell.
 
 ## Develop and validate

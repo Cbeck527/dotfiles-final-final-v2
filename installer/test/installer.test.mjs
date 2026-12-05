@@ -74,8 +74,8 @@ test("builds the Linux activation package through sh and safely reuses a checkou
   let result = machine.run(script);
   assert.equal(result.status, 0, result.stderr);
   assert.match(machine.log(), /git clone --branch trunk -- https:\/\/github.com\/Cbeck527\/dotfiles-final-final-v2.git/);
-  assert.match(machine.log(), /--accept-flake-config build --no-write-lock-file .#homeConfigurations.coder.activationPackage/);
-  assert.match(result.stdout, /just login-shell-bash/);
+  assert.match(machine.log(), /--accept-flake-config build --no-write-lock-file .#homeConfigurations.christopher-becker.activationPackage/);
+  assert.match(result.stdout, /scripts\/login-shell-bash\.sh/);
   machine.clearLog();
   result = machine.run(script);
   assert.equal(result.status, 0, result.stderr);
@@ -85,7 +85,7 @@ test("builds the Linux activation package through sh and safely reuses a checkou
 
 test("auto detects Coder and each platform's hostname", async (t) => {
   for (const [env, output] of [
-    [{ CODER: "true", MOCK_HOST: "throwaway" }, "homeConfigurations.coder.activationPackage"],
+    [{ CODER: "true", MOCK_HOST: "throwaway" }, "homeConfigurations.christopher-becker.activationPackage"],
     [{ MOCK_HOST: "sweetums" }, "homeConfigurations.sweetums.activationPackage"],
     [{ MOCK_OS: "Darwin", MOCK_ARCH: "arm64", MOCK_HOST: "beckbook-pro" }, "darwinConfigurations.beckbook-pro.system"],
   ]) {

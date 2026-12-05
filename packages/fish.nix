@@ -94,23 +94,6 @@ in
 
     interactiveShellInit = lib.mkMerge [
       ''
-        # nix-config wrapper: run just recipes from anywhere
-        function nx --description "Run nix-config recipes via just"
-          set -l justfile ~/.config/nix-config/Justfile
-          set -l workdir ~/.config/nix-config
-
-          if test (count $argv) -eq 0
-            just --justfile $justfile --working-directory $workdir --list
-          else
-            just --justfile $justfile --working-directory $workdir $argv
-          end
-        end
-
-        # nx tab completions (dynamic from Justfile recipes)
-        complete -c nx -f -a "(just --justfile ~/.config/nix-config/Justfile --summary | string split ' ')"
-      ''
-
-      ''
         # Solarized dark syntax highlighting
         set -g fish_color_autosuggestion 586e75
         set -g fish_color_cancel --reverse

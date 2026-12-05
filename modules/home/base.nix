@@ -31,6 +31,10 @@
     LANG = "en_US.UTF-8";
     LC_ALL = "en_US.UTF-8";
     GIT_MERGE_AUTOEDIT = "0";
+    # Read by Home Manager's activation script: on standalone hosts, `nh home
+    # switch` moves a colliding file aside instead of aborting. Embedded hosts
+    # set `home-manager.backupFileExtension` to the same value.
+    HOME_MANAGER_BACKUP_EXT = "hm-backup";
   };
 
   home.sessionPath = [
@@ -199,7 +203,12 @@
     };
   };
 
-  programs.nh.enable = true;
+  # NH_FLAKE: `nh os`, `nh darwin` and `nh home` all find this repo from any
+  # directory, and pick the config matching the hostname (and user, for home).
+  programs.nh = {
+    enable = true;
+    flake = "${config.home.homeDirectory}/.config/nix-config";
+  };
 
   programs.uv = {
     enable = true;

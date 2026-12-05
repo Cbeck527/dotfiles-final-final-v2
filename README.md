@@ -10,8 +10,17 @@ I am trying to be good at computers.
 - [Dynamic bootstrap installer](installer/README.md): Cloudflare Worker scaffold
   for `dotfiles.cmb.software`, with host, Git ref, and build options.
 - [Debian bootstrap](etc/doc/debian-bootstrap.md)
-- Coder workspaces: `just coder-bootstrap` installs Lix and clones this repo to
-  `~/.config/nix-config` (needs `just`, `git`, and `curl` on the image first).
+
+## Day to day
+
+`nh` finds this repo through `NH_FLAKE`, and picks the config by hostname
+(and username, for Home Manager):
+
+- `nh darwin switch`: the macOS system (sudo)
+- `nh home switch`: standalone Home Manager (`beckbook-pro`, Coder), no sudo
+- `nh os switch`: a NixOS host; add `--target-host`/`--build-host` to deploy
+  over SSH
+- `nix flake update [input...]`, `nix flake check`, `nix fmt`
 
 ## Layout
 

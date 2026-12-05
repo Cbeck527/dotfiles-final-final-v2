@@ -7,7 +7,7 @@ main() {
   local checkout="$HOME/.config/nix-config"
   local repo_https=https://github.com/Cbeck527/dotfiles-final-final-v2.git
   local repo_ssh=git@github.com:Cbeck527/dotfiles-final-final-v2.git
-  local os arch user output origin branch tag_commit installer
+  local os arch user output home_config='' origin branch tag_commit installer
 
   user="$(id -un)"
   [[ "$(id -u)" != 0 ]] || fail 'Run as your normal user; the Lix installer uses sudo when needed.'
@@ -35,11 +35,20 @@ main() {
 
   if [[ "$build" == 1 ]]; then
     case "$os/$arch/$host" in
-      Darwin/arm64/beckbook-pro|Darwin/arm64/mac-h99xrph3j9)
+      Darwin/arm64/beckbook-pro)
+        output="darwinConfigurations.$host.system"
+        # Home Manager runs standalone here; activated after the system
+        home_config=chris@beckbook-pro
+        ;;
+      Darwin/arm64/mac-h99xrph3j9)
         output="darwinConfigurations.$host.system"
         ;;
-      Linux/x86_64/sweetums|Linux/x86_64/coder)
+      Linux/x86_64/sweetums)
         output="homeConfigurations.$host.activationPackage"
+        ;;
+      Linux/x86_64/coder)
+        # Keyed by username: Coder workspace hostnames are throwaway
+        output="homeConfigurations.christopher-becker.activationPackage"
         ;;
       *) fail "No configuration for $os/$arch/$host. Select ?host=... or use ?build=0 to prepare a new host." ;;
     esac
@@ -102,10 +111,13 @@ main() {
   printf '  cd %q\n' "$checkout"
   if [[ "$os" == Darwin ]]; then
     printf '  sudo ./result/sw/bin/darwin-rebuild switch --flake .#%s\n' "$host"
+    if [[ -n "$home_config" ]]; then
+      printf '  nix run --inputs-from . home-manager -- switch -b hm-backup --flake .#%s\n' "$home_config"
+    fi
   else
     printf '%s\n' '  HOME_MANAGER_BACKUP_EXT=hm-backup HOME_MANAGER_BACKUP_OVERWRITE=1 ./result/activate'
     if [[ "$host" == coder ]]; then
-      printf '%s\n' '  just login-shell-bash'
+      printf '%s\n' '  scripts/login-shell-bash.sh'
     fi
   fi
 }

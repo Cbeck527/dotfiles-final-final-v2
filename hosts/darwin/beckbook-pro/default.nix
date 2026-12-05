@@ -18,7 +18,7 @@
 
   system.primaryUser = "chris";
 
-  # Home Manager runs standalone on this host (./home.nix, `just switch-home`),
+  # Home Manager runs standalone on this host (./home.nix, `nh home switch`),
   # so dotfile changes don't need sudo.
 
   homebrew.casks = [

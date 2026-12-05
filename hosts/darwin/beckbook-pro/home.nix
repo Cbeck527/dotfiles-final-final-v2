@@ -1,8 +1,9 @@
 { pkgs, ... }:
 {
-  # Standalone Home Manager for beckbook-pro: applied as the user with
-  # `just switch-home`, no sudo. The nix-darwin system in ./default.nix does not
-  # load the Home Manager module, so the two are switched separately.
+  # Standalone Home Manager for beckbook-pro (homeConfigurations."chris@beckbook-pro"):
+  # applied as the user with `nh home switch`, no sudo. The nix-darwin system in
+  # ./default.nix does not load the Home Manager module, so the two are switched
+  # separately (`nh darwin switch` for the system).
   imports = [
     ../../../modules/home/base.nix
     ../../../modules/home/darwin.nix

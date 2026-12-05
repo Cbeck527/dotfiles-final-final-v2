@@ -33,6 +33,6 @@
 
   # The Coder agent runs its plumbing through the login shell from /etc/passwd,
   # and parts of it are bash-only. Keep bash there and exec fish for interactive
-  # sessions; `just login-shell-bash` sets the passwd entry to match.
+  # sessions; `scripts/login-shell-bash.sh` sets the passwd entry to match.
   custom.bash.fishHandoff.enable = true;
 }

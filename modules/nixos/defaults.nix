@@ -12,10 +12,9 @@
   # package config
   nixpkgs.config.allowUnfree = true;
 
-  # Enough to clone this repo and run `just switch` on the host itself
+  # Enough to clone this repo on the host itself; Home Manager adds nh
   environment.systemPackages = with pkgs; [
     git
-    just
   ];
 
   nix = {

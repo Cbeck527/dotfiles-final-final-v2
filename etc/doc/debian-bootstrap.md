@@ -11,9 +11,10 @@ These notes assume:
 - the primary user is `chris`
 - the checkout lives at `~/.config/nix-config`
 
-On Coder workspaces, `just coder-bootstrap` covers sections 1 and 2: it installs Lix
-with flakes enabled plus `trusted-users`, `accept-flake-config`, and `warn-dirty`,
-then clones this repo to `~/.config/nix-config`. Skip ahead to section 3 there. If a
+On Coder workspaces, the installer at `dotfiles.cmb.software` (see
+`installer/README.md`) covers sections 1 and 2: it installs Lix with flakes enabled
+plus `trusted-users`, `accept-flake-config`, and `warn-dirty`, then clones this repo
+to `~/.config/nix-config`. Skip ahead to section 3 there. If a
 workspace image ever lacks systemd, run the installer by hand with
 `install linux --init none` instead.
 
@@ -65,22 +66,15 @@ nix config show | rg 'trusted-users|accept-flake-config|warn-dirty|keep-outputs|
 
 ## 3. Build And Activate Home Manager
 
-From the repo root:
+The first activation, before `nh` is installed, uses Nix directly from the repo
+root. Configs are keyed `<user>@<hostname>` (Coder: `christopher-becker`):
 
 ```bash
-just build
-just switch
-```
-
-`just build` builds `.#homeConfigurations.$(hostname).activationPackage`.
-`just switch` builds the same activation package and runs `./result/activate`.
-
-If `just` is not available yet, use Nix directly:
-
-```bash
-nix build ".#homeConfigurations.$(hostname).activationPackage"
+nix build ".#homeConfigurations.\"$USER@$(hostname)\".activationPackage"
 ./result/activate
 ```
+
+After that, `nh home switch` from any directory does the same.
 
 After activation, load Home Manager session variables in the current shell:
 
@@ -90,7 +84,7 @@ After activation, load Home Manager session variables in the current shell:
 
 ## 4. Make Home Manager Fish The Login Shell
 
-Home Manager installs fish into the user profile. After `just switch`, add that
+Home Manager installs fish into the user profile. After activation, add that
 fish path to `/etc/shells` and make it the user's login shell.
 
 ```bash
@@ -103,15 +97,15 @@ Log out and back in, then verify:
 
 ```bash
 echo "$SHELL"
-fish -ic 'type nx; nx build'
+fish -ic 'type nh; nh home build'
 ```
 
 ## 5. Validate
 
 ```bash
 nix flake check
-just build
-fish -ic 'type just; type rg; type bat; type eza; type fzf'
+nh home build
+fish -ic 'type nh; type rg; type bat; type eza; type fzf'
 gpgconf --list-dirs agent-socket
 tmux -V
 ```
