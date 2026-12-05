@@ -40,6 +40,23 @@ in
     linger = true;
   };
 
+  # Beszel agent, monitored by the hub on the home LAN over wg0. KEY, TOKEN,
+  # HUB_URL, and LISTEN (sweetums' wg0 address, port 45876) come from the agenix
+  # EnvironmentFile, which systemd reads as root before dropping to the agent's
+  # DynamicUser, so the secret stays root-owned. The agent binds to the wg0
+  # address, so it starts after the tunnel.
+  age.secrets.beszel-agent-env.file = ../../../secrets/sweetums-beszel-agent.age;
+  services.beszel.agent = {
+    enable = true;
+    environmentFile = config.age.secrets.beszel-agent-env.path;
+  };
+  systemd.services.beszel-agent = {
+    after = [ "wireguard-wg0.service" ];
+    wants = [ "wireguard-wg0.service" ];
+  };
+  # Must match the port in the secret's LISTEN
+  networking.firewall.interfaces.wg0.allowedTCPPorts = [ 45876 ];
+
   # The primary user has no password, so sudo can't prompt for one
   security.sudo.wheelNeedsPassword = false;
 

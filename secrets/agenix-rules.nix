@@ -45,4 +45,11 @@ in
     chris-beckbook-pro
     sweetums
   ];
+
+  # sweetums' Beszel agent EnvironmentFile: KEY, TOKEN, HUB_URL, LISTEN
+  # (hosts/nixos/sweetums/default.nix)
+  "sweetums-beszel-agent.age".publicKeys = [
+    chris-beckbook-pro
+    sweetums
+  ];
 }
