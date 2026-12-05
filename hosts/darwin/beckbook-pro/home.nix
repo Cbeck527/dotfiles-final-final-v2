@@ -27,5 +27,6 @@
     cowsay
     fortune
     ffmpeg
+    google-cloud-sdk
   ];
 }
