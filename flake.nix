@@ -160,6 +160,7 @@
           {
             inherit (agentPkgs)
               amp
+              antigravity-cli
               claude-code
               codex
               omp

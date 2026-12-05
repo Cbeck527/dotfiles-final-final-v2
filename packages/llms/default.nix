@@ -8,6 +8,7 @@
 
   home.packages = with pkgs; [
     amp
+    antigravity-cli
     claude-code
     codex
   ];
