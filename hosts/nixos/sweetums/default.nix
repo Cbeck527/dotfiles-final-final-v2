@@ -74,9 +74,9 @@ in
     extraSpecialArgs = { inherit inputs; };
   };
 
-  # attic push token, decrypted with the host key into /run/agenix: chris has
-  # no private key here, so the Home Manager copy (modules/home/base.nix)
-  # stays disabled on this host
+  # attic push token, decrypted with the host key into /run/agenix. The Home
+  # Manager copy (modules/home/base.nix) stays disabled: this host's user key
+  # isn't one of attic-token.age's recipients
   age.secrets.attic-token = {
     file = ../../../secrets/attic-token.age;
     owner = config.machine.username;
@@ -106,6 +106,10 @@ in
       statix
       gitea-cli
     ];
+
+    programs.atuin.settings.sync_address = "https://shellsync.cmb.software";
+    # This host's user key is a recipient (secrets/agenix-rules.nix)
+    age.secrets.atuin-key.enable = true;
 
     # Headless server: no gh credential helper, and no jj/delta/LFS
     custom.git.githubCredentialHelper.enable = false;

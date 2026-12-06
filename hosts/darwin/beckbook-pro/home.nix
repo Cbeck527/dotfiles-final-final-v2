@@ -17,6 +17,7 @@
 
   # This host's user key is a recipient (secrets/agenix-rules.nix)
   age.secrets.attic-token.enable = true;
+  age.secrets.atuin-key.enable = true;
 
   programs.atuin = {
     settings = {

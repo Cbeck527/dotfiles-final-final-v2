@@ -176,6 +176,27 @@
     };
   };
 
+  # Atuin sync encryption key, the same on every host that syncs. Off by default,
+  # like attic-token: hosts whose user key is a recipient opt in with
+  # `age.secrets.atuin-key.enable = true;` (sweetums uses a system secret).
+  age.secrets.atuin-key = {
+    enable = lib.mkDefault false;
+    file = ../../secrets/atuin-key.age;
+    # Not atuin's default `key` path: agenix's `ln -sfT` would replace a host's
+    # existing key there before its local store could be re-encrypted. atuin
+    # never writes a key through this symlink, even while it dangles.
+    path = "${config.xdg.dataHome}/atuin/agenix-key";
+  };
+
+  # The daemon generates a fresh key if key_path is missing, so it must start
+  # after agenix has created the symlink (XDG_RUNTIME_DIR is empty after boot)
+  systemd.user.services.atuin-daemon.Unit =
+    lib.mkIf (pkgs.stdenv.hostPlatform.isLinux && config.age.secrets.atuin-key.enable)
+      {
+        After = [ "agenix.service" ];
+        Wants = [ "agenix.service" ];
+      };
+
   programs.atuin = {
     enable = true;
     enableFishIntegration = true;
@@ -200,6 +221,7 @@
       show_tabs = false;
       show_numeric_shortcuts = false;
       command_chaining = true;
+      key_path = lib.mkIf config.age.secrets.atuin-key.enable config.age.secrets.atuin-key.path;
     };
   };
 

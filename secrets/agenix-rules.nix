@@ -14,6 +14,9 @@ let
   chris-mac-h99xrph3j9 = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBzCOy0HrMg1yJzQRUwii9C617wbpHJM2GcmejvL0Oos";
   chris-bambi = "ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABgQC1Z5TAqmq1BeJwutTbFqEcYhIY087GnY1U06fESzGobkjnbYfsaSkg4WixK/O4WUCBSVcHmg05Hida9vbx475yt+fHr5Azwmhpl8i5rEhb1ZIguoCUdDJQq7AQU5wvyy0hTzn8yZU/ARO9ttVVgFvw9wwh0Mx4AnhQ62BicFqIWlTHaSL7OgPYqL9WFPv9xnejLLE8X+2AYvLTO66lqHpUG+Y3/RGCkjdytdAkPSyagN32MA3jZnOyoi2yuAyAgn5IUZ5yYsrAhxcs+tOOiObdvbh6ghCqaHH+wK00zGIYFA8ypu7n8NBPxxrbb6RYIWfOx6/Rl5+6VcDLPpG0xALA9W09LSEMO9Pj1aNVgGgX/9u5Aaq3KQCRNNPX4mkc7ofC4aULlBG5vN9dIMvTqDGi5+UjZtHFhds/RGFsVg6MX8dQvGH9GRoWVqS8IzKHEIZnRxSZ9qbOkv2+rnRRvveFXdgN81hPfZDVNBz/pRzZBQvOaGoH4uiEhOBGUyRGRwk=";
   christopher-becker-coder = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIKSwonGyarOw1ZTyNaawO6twMZydc8ZwP/2w6yTPxRRR";
+  chris-figment = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIKVId4aY1wGjO10MLn6DiYFkt/FJLwiA2FMS01PoZ4UV";
+  chris-thumper = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFXocHcjP58YFg0X/gah0LHFFMYzkkXO2Fu7+On8lvsP";
+  chris-sweetums = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDMgQBGWzTQcFzLvECKGtxFFmC/FPl16MTh0XAfpAY49";
 
   # Host keys (/etc/ssh/ssh_host_ed25519_key.pub), for system-level secrets
   sweetums = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIF6e/+yORAv3DkHmvC4gBc6aUiiqxo7AvP0Uu+ik9CPw";
@@ -29,6 +32,15 @@ in
 {
   # attic push token for nix.cmb.software (modules/home/base.nix)
   "attic-token.age".publicKeys = users ++ [ sweetums ];
+
+  # atuin sync encryption key (modules/home/base.nix, personal hosts only)
+  "atuin-key.age".publicKeys = [
+    chris-beckbook-pro
+    chris-bambi
+    chris-figment
+    chris-thumper
+    chris-sweetums
+  ];
 
   # k3s config.yaml (node-ip), decrypted with thumper's host key by
   # modules/system-manager/k3s.nix. beckbook-pro keeps an editing key.
