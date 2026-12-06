@@ -188,7 +188,7 @@
     settings = {
       dialect = "us";
       style = "compact";
-      search_mode = "daemon-fuzzy";
+      search_mode = "fulltext";
       filter_mode = "host";
       enter_accept = false;
       # Disabled: commands containing tokens are synced to the atuin server.
