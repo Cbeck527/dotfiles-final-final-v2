@@ -227,9 +227,10 @@
 
   # NH_FLAKE: `nh os`, `nh darwin` and `nh home` all find this repo from any
   # directory, and pick the config matching the hostname (and user, for home).
+  # Hosts whose checkout still lives elsewhere override it in their host file.
   programs.nh = {
     enable = true;
-    flake = "${config.home.homeDirectory}/.config/nix-config";
+    flake = lib.mkDefault "${config.home.homeDirectory}/src/dotfiles";
   };
 
   programs.uv = {

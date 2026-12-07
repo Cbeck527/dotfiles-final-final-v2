@@ -1,4 +1,4 @@
-{ pkgs, ... }:
+{ config, pkgs, ... }:
 {
   # Standalone Home Manager for beckbook-pro (homeConfigurations."chris@beckbook-pro"):
   # applied as the user with `nh home switch`, no sudo. The nix-darwin system in
@@ -18,6 +18,9 @@
   # This host's user key is a recipient (secrets/agenix-rules.nix)
   age.secrets.attic-token.enable = true;
   age.secrets.atuin-key.enable = true;
+
+  # The checkout here is still at the old location
+  programs.nh.flake = "${config.home.homeDirectory}/.config/nix-config";
 
   programs.atuin = {
     settings = {

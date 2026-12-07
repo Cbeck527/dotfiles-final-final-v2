@@ -43,6 +43,9 @@
 
     home.stateVersion = "25.05";
 
+    # The checkout here is still at the old location
+    programs.nh.flake = "${userHome}/.config/nix-config";
+
     # This host's user key is a recipient (secrets/agenix-rules.nix)
     age.secrets.attic-token.enable = true;
 
