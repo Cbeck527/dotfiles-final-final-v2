@@ -27,6 +27,9 @@
   # age.secrets.attic-token.enable = true;
   # age.secrets.atuin-key.enable = true;
 
+  # Commits made on this host are unsigned: it doesn't hold the GPG secret key
+  custom.git.signing.enable = false;
+
   # The rex CLI and its terminfo entry. No services.rex: the module's server
   # service is Linux-only (systemd); on macOS the Rex app runs the server.
   programs.rex.enable = true;
