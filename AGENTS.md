@@ -5,9 +5,10 @@ This file is the canonical assistant-facing guide for this repository. It replac
 ## Overview
 This repository is a Nix flake built around `nix-darwin`, Home Manager, and `nix-homebrew`.
 
-Current flake outputs define two Darwin hosts, one NixOS host, and four pure Home Manager Linux hosts:
+Current flake outputs define three Darwin hosts, one NixOS host, and four pure Home Manager Linux hosts:
 
 - `beckbook-pro` (personal)
+- `dumbo` (personal Mac mini; currently a copy of `beckbook-pro`)
 - `mac-h99xrph3j9` (work)
 - `sweetums` (NixOS VPS)
 - `coder` (Linux, shared by all Coder workspaces)
@@ -74,7 +75,6 @@ The main inputs currently include:
 - `nix-darwin`
 - `home-manager`
 - `nix-homebrew`
-- pinned `homebrew-core`, `homebrew-cask`
 - `treefmt-nix`
 - `fenix`
 - `llm-agents-nix`
@@ -126,6 +126,7 @@ There is no shared Home Manager wiring module. Every host file spells out its ow
 
 ### Host-specific patterns
 - `beckbook-pro`: sets `machine.username` and `machine.home` directly. Home Manager is standalone (`homeConfigurations."chris@beckbook-pro"`, from `hosts/darwin/beckbook-pro/home.nix`): its packages install to `~/.nix-profile` rather than `/etc/profiles/per-user/chris`, and its apps are copied to `~/Applications/HomeManager`. Rolling the system back to a generation from before the split re-activates the embedded Home Manager. `home.nix` imports `packages/llms` on top of the `base`/`darwin`/`dev` layers, points atuin at a self-hosted sync server, adds a few personal packages (ffmpeg, cowsay, fortune), and many additional casks. `modules/darwin/emacs-macport.nix` is commented out in favor of a manual Emacs build; re-enabling it here needs its `home-manager.users.*` package moved into `home.nix`.
+- `dumbo`: a copy of `beckbook-pro` (system in `default.nix`, standalone Home Manager `homeConfigurations."chris@dumbo"` in `home.nix`), still to be tailored. The private flake has no `darwinModules.dumbo`, so `privateDarwinModule` in `flake.nix` points it at `beckbook-pro`'s. Its user key isn't an agenix recipient yet, so `attic-token` and `atuin-key` stay disabled.
 - `mac-h99xrph3j9`: bridges `machine.username` and `machine.home` from the private module's `_module.args`. Uses `nix.settings.trusted-users = lib.mkAfter [ username ]` to add the work user. Excludes the `contexts` cask via `custom.homebrew.excludeCasks`. Uses the `datadog-pup` overlay and custom k9s views for Kubernetes work.
 - `sweetums` (NixOS): a KVM VPS booting via BIOS with GRUB on `/dev/vda`. `hardware-configuration.nix` was copied from the provider's install and should only change if the disk layout does. The host file holds the SSH public keys, shared by `root` and `chris`. `chris` has no password and gets passwordless sudo through `security.sudo.wheelNeedsPassword = false`. Home Manager runs as a NixOS module, so `nh os switch` applies system and user config together. The host imports only the `base` layer, plus a few packages and the headless git settings, all under `home-manager.users.<name>`. `wireguard.nix` makes it a WireGuard client of the home Firewalla Gold (`wg0`, `10.189.239.164`) that routes only the Firewalla VPN and home LAN ranges; never `0.0.0.0/0`, which would route public SSH replies into the tunnel. The Firewalla's dynamic DNS hostname resolves to the home IP, so it is an agenix secret, and a `wireguard-wg0-endpoint` service sets the peer endpoint from it and re-resolves it every 5 minutes. Keep public SSH open: the tunnel is down whenever home is. SSH hardening (disabling root login) is the planned next step. The same VPS ran Debian with a standalone `homeConfigurations.sweetums` until it was reinstalled with NixOS.
 - `coder`: pure Home Manager Linux host under `hosts/linux/coder`, shared by every Coder workspace. Imports `modules/shared/nix.nix`, `modules/home/base.nix`, `modules/home/dev.nix`, and `packages/bash.nix` directly. The host file adds `machine.username`/`machine.home` (`christopher-becker`), Coder-only packages (`delta`, `herdr`) in `home.packages`, headless git settings, and `custom.bash.fishHandoff.enable` (see the Coder login shell gotcha). Keyed `homeConfigurations.christopher-becker`, so `nh home switch` finds it on any workspace hostname.
@@ -147,12 +148,14 @@ The Darwin Nix sandbox is temporarily `false`. macOS 27's `sandbox-exec` rejects
 ### Relaxed sandbox for Emacs
 The normal Darwin setting is `"relaxed"` (not the default `"true"`) because `modules/darwin/emacs-macport.nix` sets `__noChroot = true` on the Emacs derivation. Byte-compiling `url.el` triggers GnuTLS cert scanning of `/etc/ssl/certs`, which strict sandboxing blocks. If you change the Emacs derivation, this relationship must be maintained.
 
-### Homebrew tap duplication
-Taps are declared in **two places** — this is intentional:
-1. `nix-homebrew.taps`: for linking to the pinned flake inputs (immutable taps)
-2. `homebrew.taps`: for the generated Brewfile (uses short names like `homebrew/core` vs `homebrew/homebrew-core`)
+### Homebrew: installed by Nix, casks only, never auto-updated
+Two modules split the work in `modules/darwin/homebrew.nix`: `nix-homebrew` installs Homebrew itself, and nix-darwin's `homebrew` module only runs `brew bundle` against it.
 
-Both must be kept in sync when adding or removing taps.
+- **The Homebrew CLI version comes from nix-homebrew.** Its flake pins a `Homebrew/brew` release and patches out self-update, so `brew` changes only when the `nix-homebrew` input is updated (`nix flake update nix-homebrew`), to the release that nix-homebrew version was tested with. Don't add a `brew-src` override.
+- **No pinned taps.** `mutableTaps = true` with no `nix-homebrew.taps`, so casks resolve through Homebrew's JSON API. A third-party tap goes in `homebrew.taps` only; `brew bundle` taps it.
+- **No auto-update.** `HOMEBREW_NO_AUTO_UPDATE=1` is baked into the nix-homebrew `brew` wrapper (`extraEnv`) and the shell environment, and activation neither updates nor upgrades (`onActivation.autoUpdate`/`upgrade = false`): GUI apps update themselves. `cleanup = "uninstall"` still removes undeclared casks.
+- **The API cache goes stale.** It is only refreshed by an explicit `brew update`, so a newly added cask that isn't found at activation needs one first.
+- **Hosts installed before the unpinning** have `/opt/homebrew/Library/Taps` as a symlink into the Nix store (the old pinned taps). nix-homebrew doesn't remove it when taps become mutable: `sudo rm /opt/homebrew/Library/Taps` once, then switch.
 
 ### Secrets: agenix
 Secrets committed to this public repo are age-encrypted with [agenix](https://github.com/ryantm/agenix). `secrets/agenix-rules.nix` maps each `secrets/<name>.age` to the SSH public keys that can decrypt it. Only the `agenix` CLI reads it; the flake never imports it. Values that are *private* but not *secret* (work hostnames, the work username) still belong in `nix-config-private`. `thumper` is the exception: it can't fetch `nix-config-private` (its user has no SSH key), so its private values, such as k3s's `node-ip`, are agenix files encrypted to its host key.

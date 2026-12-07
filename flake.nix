@@ -38,16 +38,9 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
-    # homebrew
+    # homebrew: nix-homebrew installs Homebrew, at the brew release its own
+    # lock pins (bumped together with nix-homebrew)
     nix-homebrew.url = "github:zhaofengli/nix-homebrew";
-    homebrew-core = {
-      url = "github:homebrew/homebrew-core";
-      flake = false;
-    };
-    homebrew-cask = {
-      url = "github:homebrew/homebrew-cask";
-      flake = false;
-    };
 
     # better Rust
     fenix = {
@@ -122,6 +115,12 @@
         self.overlays.agenix
       ];
 
+      # Hosts without their own darwinModules entry in nix-config-private
+      # borrow another host's. Remove an entry once the private flake has one.
+      privateDarwinModule = {
+        dumbo = "beckbook-pro";
+      };
+
       mkDarwin =
         hostname:
         nix-darwin.lib.darwinSystem {
@@ -140,7 +139,7 @@
             # module in modules/home/base.nix. If enabled, add the host's key
             # to secrets/agenix-rules.nix and run `agenix -r` from secrets/.
             # inputs.agenix.darwinModules.default
-            nix-config-private.darwinModules.${hostname}
+            nix-config-private.darwinModules.${privateDarwinModule.${hostname} or hostname}
             ./hosts/darwin/${hostname}/default.nix
           ];
         };
@@ -188,6 +187,7 @@
       darwinConfigurations = {
         # Personal
         beckbook-pro = mkDarwin "beckbook-pro";
+        dumbo = mkDarwin "dumbo";
 
         # work
         mac-h99xrph3j9 = mkDarwin "mac-h99xrph3j9";
@@ -224,6 +224,23 @@
           extraSpecialArgs = { inherit inputs; };
           modules = [
             ./hosts/darwin/beckbook-pro/home.nix
+          ];
+        };
+
+        # Dotfiles for the dumbo nix-darwin host, switched without sudo
+        "chris@dumbo" = home-manager.lib.homeManagerConfiguration {
+          pkgs = import inputs.nixpkgs {
+            system = "aarch64-darwin";
+            overlays = hostOverlays;
+            # Matches modules/darwin/defaults.nix, which this config can't see
+            config = {
+              allowUnfree = true;
+              allowUnfreePredicate = (_: true);
+            };
+          };
+          extraSpecialArgs = { inherit inputs; };
+          modules = [
+            ./hosts/darwin/dumbo/home.nix
           ];
         };
 

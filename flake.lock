@@ -308,38 +308,6 @@
         "type": "github"
       }
     },
-    "homebrew-cask": {
-      "flake": false,
-      "locked": {
-        "lastModified": 1796343240,
-        "narHash": "sha256-dX/MDWUe/k0tf43xVQCPpE8drpkhXpKxzN5wViNzBMA=",
-        "owner": "homebrew",
-        "repo": "homebrew-cask",
-        "rev": "c63a14bbdd03612590b8f3765681d6d002c05d02",
-        "type": "github"
-      },
-      "original": {
-        "owner": "homebrew",
-        "repo": "homebrew-cask",
-        "type": "github"
-      }
-    },
-    "homebrew-core": {
-      "flake": false,
-      "locked": {
-        "lastModified": 1796351521,
-        "narHash": "sha256-jJydYCmge7rnaLG18cTw/GWI6QJ2FJdq4cSQ0QjPgXI=",
-        "owner": "homebrew",
-        "repo": "homebrew-core",
-        "rev": "5f1ea239fd0862bb3bbac3afac74835bc49f7ca6",
-        "type": "github"
-      },
-      "original": {
-        "owner": "homebrew",
-        "repo": "homebrew-core",
-        "type": "github"
-      }
-    },
     "llm-agents-nix": {
       "inputs": {
         "bun2nix": "bun2nix",
@@ -634,8 +602,6 @@
         "attic": "attic",
         "fenix": "fenix",
         "home-manager": "home-manager",
-        "homebrew-cask": "homebrew-cask",
-        "homebrew-core": "homebrew-core",
         "llm-agents-nix": "llm-agents-nix",
         "my-prompt": "my-prompt",
         "nix-config-private": "nix-config-private",
