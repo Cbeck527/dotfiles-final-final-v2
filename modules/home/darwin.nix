@@ -90,6 +90,7 @@
 
     # Cloud & Infrastructure
     colima
+    container
 
     # Languages / LSP
     astro-language-server

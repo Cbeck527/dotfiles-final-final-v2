@@ -28,7 +28,6 @@
   home.packages = with pkgs; [
     cowsay
     fortune
-    ffmpeg
-    google-cloud-sdk
+    jellyfin-ffmpeg
   ];
 }

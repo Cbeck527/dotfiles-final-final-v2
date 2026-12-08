@@ -82,6 +82,7 @@ in
     awscli2
     docker
     docker-buildx
+    google-cloud-sdk
     kubectl
     kubernetes-helm
 
