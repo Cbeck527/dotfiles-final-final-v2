@@ -55,7 +55,8 @@
   };
 
   home.packages = with pkgs; [
-    ffmpeg
-    google-cloud-sdk
+    aria2
+    jellyfin-ffmpeg
+    xcodes
   ];
 }
