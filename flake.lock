@@ -369,11 +369,11 @@
         "rust-manifest": "rust-manifest"
       },
       "locked": {
-        "lastModified": 1791663076,
-        "narHash": "sha256-GBrrzv7+3DjJ3/QXymiDz+0oCxneyvlTa+t5GL1qaLY=",
+        "lastModified": 1796701770,
+        "narHash": "sha256-UqFFm1FlJ4pwF9KXdqdD0nxBMZlObWOjLjXmiQC78Qs=",
         "owner": "cbeck527",
         "repo": "my-prompt",
-        "rev": "9acebc5fdad1a56415304c416a2cd5f3aaaf2002",
+        "rev": "040794540fc49eb3005a9075603fd5d16fe1ffdf",
         "type": "github"
       },
       "original": {
