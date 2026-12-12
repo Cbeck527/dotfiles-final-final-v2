@@ -58,6 +58,7 @@ in
 
   home.packages = with pkgs; [
     aspell
+    arduino-cli
     # `clang-format` has no top-level attribute; the binary ships in clang-tools.
     clang-tools
     dasel
@@ -85,18 +86,22 @@ in
     google-cloud-sdk
     kubectl
     kubernetes-helm
+    terraform
 
     # Languages / LSP
     awk-language-server
     basedpyright
     bash-language-server
     buf # protobufs
+    cmake-format
     dockerfile-language-server
     fish-lsp
     golangci-lint
     gopls
     nil # nix lsp
     (python3.withPackages (ps: [ ps.pip ]))
+    ruff
+    ty
 
     # Better Rust w/ nix-community fenix
     cargo-deny
