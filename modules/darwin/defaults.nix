@@ -28,6 +28,8 @@
 
       trusted-users = [ "@admin" ];
 
+      # GC keeps the build inputs and .drv files of live outputs, so dev shells
+      # (direnv) don't have to rebuild or re-download after a collection
       keep-outputs = true;
       keep-derivations = true;
 

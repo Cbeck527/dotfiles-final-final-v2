@@ -60,13 +60,15 @@ the installer never pulls, resets, or switches it. A failed clone may leave a
 checkout requiring manual repair. Re-running after a successful build will build
 again using Nix's normal cache behavior.
 
-Builds currently support the flake's Apple Silicon Darwin hosts and x86-64 Linux
-hosts. These are existing machine configurations, with fixed usernames and home
+Builds support only the hosts in the `host` allowlist above. Its `sweetums` entry
+predates that host's move to NixOS and points at a Home Manager output that no
+longer exists. These are existing machine configurations, with fixed usernames and home
 directories; `host` does not create or rename a machine configuration. For a new
 host, use `build=0`, add its configuration, and build from the checkout.
 
-The flake has a private SSH input. Set up GitHub SSH authentication and host trust
-for it before building; the Worker never receives credentials. The installer leaves
+Only `mac-h99xrph3j9` uses the flake's private SSH input (other hosts never fetch
+it), so set up GitHub SSH authentication and host trust before building that
+host; the Worker never receives credentials. The installer leaves
 `flake.lock` unchanged. Linux machines need the init setup supported by the default
 Lix installer; unusual containers without systemd need a manual Lix installation
 first.

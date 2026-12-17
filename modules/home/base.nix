@@ -197,7 +197,7 @@
 
   # Atuin sync encryption key, the same on every host that syncs. Off by default,
   # like attic-token: hosts whose user key is a recipient opt in with
-  # `age.secrets.atuin-key.enable = true;` (sweetums uses a system secret).
+  # `age.secrets.atuin-key.enable = true;`.
   age.secrets.atuin-key = {
     enable = lib.mkDefault false;
     file = ../../secrets/atuin-key.age;

@@ -62,6 +62,7 @@
     aria2
     jellyfin-ffmpeg
     tart
+    # The CLI; the xcodes-app cask (./default.nix) is the separate GUI
     xcodes
   ];
 }

@@ -9,7 +9,7 @@ I am trying to be good at computers.
 
 - [Dynamic bootstrap installer](installer/README.md): Cloudflare Worker scaffold
   for `dotfiles.cmb.software`, with host, Git ref, and build options.
-- [Debian bootstrap](etc/doc/debian-bootstrap.md)
+- [Attic cache infrastructure](cache-infra/.railway/README.md)
 
 ## Day to day
 
@@ -17,7 +17,8 @@ I am trying to be good at computers.
 (and username, for Home Manager):
 
 - `nh darwin switch`: the macOS system (sudo)
-- `nh home switch`: standalone Home Manager (`beckbook-pro`, Coder), no sudo
+- `nh home switch`: standalone Home Manager (every host except the work Mac
+  and `sweetums`, where it is part of the system), no sudo
 - `nh os switch`: a NixOS host; add `--target-host`/`--build-host` to deploy
   over SSH
 - `nix flake update [input...]`, `nix flake check`, `nix fmt`
@@ -27,15 +28,17 @@ I am trying to be good at computers.
 Each host file under `hosts/` imports everything it uses explicitly, so it can be
 read on its own:
 
-- `hosts/darwin/<host>`, `hosts/nixos/<host>`, `hosts/linux/coder`: one file per
-  host. Each one picks its system modules and Home Manager layers and adds its own
-  settings.
-- `modules/darwin/`, `modules/nixos/`: system modules (defaults, the user
-  account, Homebrew, services).
+- `hosts/darwin/`, `hosts/nixos/`, `hosts/linux/`: one directory per host. Each
+  one picks its system modules and Home Manager layers and adds its own settings.
+- `hosts/system-manager/`: system-level config (systemd units, `/etc` files) for
+  non-NixOS Linux hosts.
+- `modules/darwin/`, `modules/nixos/`, `modules/system-manager/`: system modules
+  (defaults, the user account, Homebrew, services).
 - `modules/home/`: Home Manager layers. `base` goes on every host, `darwin` on the
   Macs, and `dev` on machines I write code on.
 - `modules/shared/`: options and Nix settings used by every platform.
 - `packages/`: Home Manager program modules (fish, git, tmux, ...) and custom
   package derivations (`gitea-cli`, `datadog-pup`).
+- `secrets/`: agenix-encrypted secrets.
 
 See [AGENTS.md](AGENTS.md) for the details.

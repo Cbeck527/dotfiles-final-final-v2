@@ -55,6 +55,7 @@
       keybind = "global:cmd+control+t=toggle_quick_terminal";
 
       auto-update = "off";
+      # `?` makes the file optional: toggle-solarized creates and deletes it
       config-file = "?theme-override.ghostty";
     };
   };
