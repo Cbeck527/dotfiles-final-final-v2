@@ -5,13 +5,17 @@
     extra-substituters = [
       "https://nix-community.cachix.org"
       "https://cache.numtide.com"
-      "https://nix.cmb.software/machines"
+      # TODO: re-enable once the Attic cache (cache-infra/) is back up; while it
+      # is down, every Nix command warns that it "does not appear to be a binary
+      # cache".
+      # "https://nix.cmb.software/machines"
       "https://my-prompt.cachix.org"
     ];
     extra-trusted-public-keys = [
       "nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs="
       "niks3.numtide.com-1:DTx8wZduET09hRmMtKdQDxNNthLQETkc/yaX7M4qK0g="
-      "machines:eauOgUdO2pwUeNnOb0m4RrWzi6wKFTnYm18PKoPbwYw="
+      # TODO: re-enable with the nix.cmb.software substituter above
+      # "machines:eauOgUdO2pwUeNnOb0m4RrWzi6wKFTnYm18PKoPbwYw="
       "my-prompt.cachix.org-1:aIzUDavhE5lzcsn6awg73yVAUnjMrAeqPATi3XrIZ0Q="
     ];
   };
