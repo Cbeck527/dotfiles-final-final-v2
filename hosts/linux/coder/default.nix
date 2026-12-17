@@ -28,6 +28,11 @@
     ];
   };
 
+  # This host's user key is a recipient (secrets/agenix-rules.nix). Decrypted
+  # by the agenix systemd user service; without a user session the include is
+  # skipped and Nix fetches unauthenticated.
+  age.secrets.github-token.enable = true;
+
   custom.git.githubCredentialHelper.enable = false;
   custom.git.extras.enable = false;
 

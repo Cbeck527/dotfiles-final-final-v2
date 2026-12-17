@@ -110,6 +110,7 @@ in
     programs.atuin.settings.sync_address = "https://shellsync.cmb.software";
     # This host's user key is a recipient (secrets/agenix-rules.nix)
     age.secrets.atuin-key.enable = true;
+    age.secrets.github-token.enable = true;
 
     # Headless server: no gh credential helper, and no jj/delta/LFS
     custom.git.githubCredentialHelper.enable = false;

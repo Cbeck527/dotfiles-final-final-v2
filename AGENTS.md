@@ -5,9 +5,10 @@ This file is the canonical assistant-facing guide for this repository. It replac
 ## Overview
 This repository is a Nix flake built around `nix-darwin`, Home Manager, and `nix-homebrew`.
 
-Current flake outputs define two Darwin hosts, one NixOS host, and four pure Home Manager Linux hosts:
+Current flake outputs define three Darwin hosts, one NixOS host, and four pure Home Manager Linux hosts:
 
 - `beckbook-pro` (personal)
+- `dumbo` (personal Mac mini; currently a copy of `beckbook-pro`)
 - `mac-h99xrph3j9` (work)
 - `sweetums` (NixOS VPS)
 - `coder` (Linux, shared by all Coder workspaces)
@@ -47,7 +48,7 @@ All hosts are declared in `flake.nix`. Darwin hosts build `aarch64-darwin` syste
 Keep new config split by evaluation type and concern. Darwin system behavior belongs in `modules/darwin/*.nix`, NixOS system behavior belongs in `modules/nixos/*.nix`, system-level behavior for non-NixOS Linux belongs in `modules/system-manager/*.nix`, Home Manager configuration belongs in the `modules/home/*.nix` layer that matches which hosts should get it (each host file imports its layers explicitly), reusable Home Manager program modules belong in `packages/*.nix`, custom package derivations belong in `packages/<name>.nix` (wired up via an overlay in `flake.nix`), shared options belong in `modules/shared/*.nix`, and host-specific choices belong in `hosts/<eval-type>/<hostname>/default.nix`.
 
 ## Commands
-There is no task runner: use `nh` and `nix` directly. `programs.nh.flake` in `modules/home/base.nix` sets `NH_FLAKE` to `~/.config/nix-config` on every host, so `nh` works from any directory and picks the config by hostname (and username, for Home Manager).
+There is no task runner: use `nh` and `nix` directly. `programs.nh.flake` in `modules/home/base.nix` sets `NH_FLAKE` to `~/src/dotfiles` by default (`beckbook-pro` and `mac-h99xrph3j9` override it to `~/.config/nix-config` until their checkouts move), so `nh` works from any directory and picks the config by hostname (and username, for Home Manager).
 
 - `nh darwin switch` / `nh darwin build`: the nix-darwin system for this hostname (`darwinConfigurations.<hostname>`). `nh` runs `sudo` itself for the switch.
 - `nh home switch` / `nh home build`: standalone Home Manager, as the user with no sudo. `nh` tries `homeConfigurations."<user>@<hostname>"`, then `homeConfigurations.<user>`, so output keys follow that pattern (see Standalone Home Manager outputs). `-c <name>` selects one explicitly. `HOME_MANAGER_BACKUP_EXT=hm-backup` (session variable in `base.nix`) moves colliding files aside; `-b <ext>` overrides it.
@@ -74,7 +75,6 @@ The main inputs currently include:
 - `nix-darwin`
 - `home-manager`
 - `nix-homebrew`
-- pinned `homebrew-core`, `homebrew-cask`
 - `treefmt-nix`
 - `fenix`
 - `llm-agents-nix`
@@ -82,7 +82,7 @@ The main inputs currently include:
 - `attic` (attic-client)
 - `agenix` (age-encrypted secrets; follows our `nixpkgs`)
 - `system-manager` (system-level units for non-NixOS Linux; follows our `nixpkgs`, see the system-manager gotcha)
-- private `nix-config-private`
+- private `nix-config-private` (work Mac only)
 
 ### Overlays
 `flake.nix` currently defines these overlays:
@@ -106,13 +106,13 @@ There is no shared Home Manager wiring module. Every host file spells out its ow
 | Layer | Contents | Imported by |
 | --- | --- | --- |
 | `modules/shared/nix.nix` | Lix, flakes, `accept-flake-config`, `warn-dirty` | `modules/darwin/defaults.nix`, `modules/nixos/defaults.nix`, `modules/system-manager/defaults.nix`, `bambi`, `coder`, `figment`, `thumper` |
-| `modules/home/base.nix` | identity, fish (abbrs, functions, key binds, solarized colors), git, gpg, tmux, my-prompt, `xdg.enable` and the shared session variables/PATH, direnv, ripgrep, bat, eza (fish functions; HM's eza aliases off), fzf (atuin owns Ctrl-R), attic-client, atuin, nh, uv, the agenix Home Manager module and CLI, and the core CLI package set (including `zmx`) | every host |
+| `modules/home/base.nix` | identity, fish (abbrs, functions, key binds, solarized colors), git, gpg, tmux, my-prompt, `xdg.enable` and the shared session variables/PATH, direnv, ripgrep, bat, eza (fish functions; HM's eza aliases off), fzf (atuin owns Ctrl-R), attic-client, atuin, nh, uv, the agenix Home Manager module and CLI, the opt-in `github-token` include in the user's `nix.conf`, and the core CLI package set (including `zmx`) | every host |
 | `modules/home/darwin.nix` | copyApps, Ghostty and `toggle-solarized`, macOS session variables, abbrs, and Emacs.app PATH entries, and the macOS workstation package set | both Darwin hosts |
 | `modules/home/dev.nix` | k9s (`packages/k9s.nix`), zoxide (`j`), XDG-relocated language toolchain variables, and dev tooling: Go, Node, Python, the fenix Rust toolchain, language servers, Docker/Kubernetes/AWS CLIs | `beckbook-pro`, `mac-h99xrph3j9`, `bambi`, `coder`, `figment`, `thumper` |
 
 `home.stateVersion` is set in each host file, never in a shared layer: `25.05` on both Darwin hosts, `bambi`, `coder`, and `figment`; `26.05` on `sweetums`; `26.11` on `thumper`. Settings that differ per host (e.g. `custom.git.extras.enable`, off on `coder`) are set in the narrower layer or host file rather than overridden with `mkForce`.
 
-`flake.nix` applies one overlay list, `hostOverlays`, to every host's `pkgs`, so a shared layer can use any overlaid package. Darwin hosts are built with `mkDarwin <hostname>`, which also pulls in `nix-config-private.darwinModules.<hostname>`.
+`flake.nix` applies one overlay list, `hostOverlays`, to every host's `pkgs`, so a shared layer can use any overlaid package. Darwin hosts are built with `mkDarwin <hostname>`. Only `mac-h99xrph3j9` uses the private flake, importing `nix-config-private.darwinModules.mac-h99xrph3j9` from its host file.
 
 ### Shared configuration patterns
 
@@ -126,7 +126,8 @@ There is no shared Home Manager wiring module. Every host file spells out its ow
 
 ### Host-specific patterns
 - `beckbook-pro`: sets `machine.username` and `machine.home` directly. Home Manager is standalone (`homeConfigurations."chris@beckbook-pro"`, from `hosts/darwin/beckbook-pro/home.nix`): its packages install to `~/.nix-profile` rather than `/etc/profiles/per-user/chris`, and its apps are copied to `~/Applications/HomeManager`. Rolling the system back to a generation from before the split re-activates the embedded Home Manager. `home.nix` imports `packages/llms` on top of the `base`/`darwin`/`dev` layers, points atuin at a self-hosted sync server, adds a few personal packages (ffmpeg, cowsay, fortune), and many additional casks. `modules/darwin/emacs-macport.nix` is commented out in favor of a manual Emacs build; re-enabling it here needs its `home-manager.users.*` package moved into `home.nix`.
-- `mac-h99xrph3j9`: bridges `machine.username` and `machine.home` from the private module's `_module.args`. Uses `nix.settings.trusted-users = lib.mkAfter [ username ]` to add the work user. Excludes the `contexts` cask via `custom.homebrew.excludeCasks`. Uses the `datadog-pup` overlay and custom k9s views for Kubernetes work.
+- `dumbo`: a copy of `beckbook-pro` (system in `default.nix`, standalone Home Manager `homeConfigurations."chris@dumbo"` in `home.nix`), still to be tailored. Its user key is an agenix recipient of `github-token` only, so `attic-token` and `atuin-key` stay disabled until they are re-encrypted from a host that can decrypt them (`agenix -r`). It holds no GPG secret key, so Git and Jujutsu commit signing are off (`custom.git.signing.enable = false`). `home.nix` imports Rex's Home Manager module for `programs.rex` only: its `services.rex` is Linux-only (a systemd user unit), and on macOS the Rex app runs the server. `programs.ssh.enable` is on so the module can add its ssh guard to the Home Manager–managed `~/.ssh/config`. `xcodes` (CLI) and `aria2` come from nixpkgs in `home.nix`, not Homebrew; the `xcodes-app` cask is the separate GUI.
+- `mac-h99xrph3j9`: the only host that uses `nix-config-private`, imported in its host file. Bridges `machine.username` and `machine.home` from the private module's `_module.args`. Uses `nix.settings.trusted-users = lib.mkAfter [ username ]` to add the work user. Excludes the `contexts` cask via `custom.homebrew.excludeCasks`. Uses the `datadog-pup` overlay and custom k9s views for Kubernetes work.
 - `sweetums` (NixOS): a KVM VPS booting via BIOS with GRUB on `/dev/vda`. `hardware-configuration.nix` was copied from the provider's install and should only change if the disk layout does. The host file holds the SSH public keys, shared by `root` and `chris`. `chris` has no password and gets passwordless sudo through `security.sudo.wheelNeedsPassword = false`. Home Manager runs as a NixOS module, so `nh os switch` applies system and user config together. The host imports only the `base` layer, plus a few packages and the headless git settings, all under `home-manager.users.<name>`. `wireguard.nix` makes it a WireGuard client of the home Firewalla Gold (`wg0`, `10.189.239.164`) that routes only the Firewalla VPN and home LAN ranges; never `0.0.0.0/0`, which would route public SSH replies into the tunnel. The Firewalla's dynamic DNS hostname resolves to the home IP, so it is an agenix secret, and a `wireguard-wg0-endpoint` service sets the peer endpoint from it and re-resolves it every 5 minutes. Keep public SSH open: the tunnel is down whenever home is. SSH hardening (disabling root login) is the planned next step. The same VPS ran Debian with a standalone `homeConfigurations.sweetums` until it was reinstalled with NixOS.
 - `coder`: pure Home Manager Linux host under `hosts/linux/coder`, shared by every Coder workspace. Imports `modules/shared/nix.nix`, `modules/home/base.nix`, `modules/home/dev.nix`, and `packages/bash.nix` directly. The host file adds `machine.username`/`machine.home` (`christopher-becker`), Coder-only packages (`delta`, `herdr`) in `home.packages`, headless git settings, and `custom.bash.fishHandoff.enable` (see the Coder login shell gotcha). Keyed `homeConfigurations.christopher-becker`, so `nh home switch` finds it on any workspace hostname.
 - `bambi`: pure Home Manager host under `hosts/linux/bambi`, selected by hostname. Imports `modules/shared/machine.nix`, `modules/shared/nix.nix`, `modules/home/base.nix`, `modules/home/dev.nix`, and `packages/bash.nix` directly, sets `machine.username`/`machine.home` (`chris`), and adds no packages of its own. Enables `custom.git.githubCredentialHelper` and keeps bash as the `/etc/passwd` login shell with `custom.bash.fishHandoff.enable`, for the same reason as `figment`. Its user key in `agenix-rules.nix` is RSA, so Home Manager agenix decrypts with `~/.ssh/id_rsa`.
@@ -147,12 +148,14 @@ The Darwin Nix sandbox is temporarily `false`. macOS 27's `sandbox-exec` rejects
 ### Relaxed sandbox for Emacs
 The normal Darwin setting is `"relaxed"` (not the default `"true"`) because `modules/darwin/emacs-macport.nix` sets `__noChroot = true` on the Emacs derivation. Byte-compiling `url.el` triggers GnuTLS cert scanning of `/etc/ssl/certs`, which strict sandboxing blocks. If you change the Emacs derivation, this relationship must be maintained.
 
-### Homebrew tap duplication
-Taps are declared in **two places** — this is intentional:
-1. `nix-homebrew.taps`: for linking to the pinned flake inputs (immutable taps)
-2. `homebrew.taps`: for the generated Brewfile (uses short names like `homebrew/core` vs `homebrew/homebrew-core`)
+### Homebrew: installed by Nix, casks only, never auto-updated
+Two modules split the work in `modules/darwin/homebrew.nix`: `nix-homebrew` installs Homebrew itself, and nix-darwin's `homebrew` module only runs `brew bundle` against it.
 
-Both must be kept in sync when adding or removing taps.
+- **The Homebrew CLI version comes from nix-homebrew.** Its flake pins a `Homebrew/brew` release and patches out self-update, so `brew` changes only when the `nix-homebrew` input is updated (`nix flake update nix-homebrew`), to the release that nix-homebrew version was tested with. Don't add a `brew-src` override.
+- **No pinned taps.** `mutableTaps = true` with no `nix-homebrew.taps`, so casks resolve through Homebrew's JSON API. A third-party tap goes in `homebrew.taps` only; `brew bundle` taps it.
+- **No auto-update.** `HOMEBREW_NO_AUTO_UPDATE=1` is baked into the nix-homebrew `brew` wrapper (`extraEnv`) and the shell environment, and activation neither updates nor upgrades (`onActivation.autoUpdate`/`upgrade = false`): GUI apps update themselves. `cleanup = "uninstall"` still removes undeclared casks.
+- **The API cache goes stale.** It is only refreshed by an explicit `brew update`, so a newly added cask that isn't found at activation needs one first.
+- **Hosts installed before the unpinning** have `/opt/homebrew/Library/Taps` as a symlink into the Nix store (the old pinned taps). nix-homebrew doesn't remove it when taps become mutable: `sudo rm /opt/homebrew/Library/Taps` once, then switch.
 
 ### Secrets: agenix
 Secrets committed to this public repo are age-encrypted with [agenix](https://github.com/ryantm/agenix). `secrets/agenix-rules.nix` maps each `secrets/<name>.age` to the SSH public keys that can decrypt it. Only the `agenix` CLI reads it; the flake never imports it. Values that are *private* but not *secret* (work hostnames, the work username) still belong in `nix-config-private`. `thumper` is the exception: it can't fetch `nix-config-private` (its user has no SSH key), so its private values, such as k3s's `node-ip`, are agenix files encrypted to its host key.
@@ -166,13 +169,13 @@ Three modules consume secrets, and they decrypt with different keys:
 | system-manager (no agenix module: a root oneshot per consumer, `k3s-config` and `github-runner-token`) | the consuming module, `modules/system-manager/k3s.nix` or `modules/system-manager/github-runner.nix` (`thumper`) | `/etc/ssh/ssh_host_ed25519_key` | the unit's `RuntimeDirectory`, `/run/k3s-config` or `/run/github-runner-token`, root-only |
 
 - **Pick the module by who reads the secret.** A secret is only decrypted on hosts that hold a private key matching one of its recipients. Secrets read by root-run system services (`sweetums`' WireGuard and Beszel agent, `thumper`'s k3s config) go through the NixOS or system-manager path and are encrypted to the host key; secrets for the user's own tools go through Home Manager and the user key. `sweetums`' `attic-token` still uses the NixOS module (`owner = config.machine.username`) from before its user had a private key.
-- **Recipient gaps.** `agenix-rules.nix` lists user keys for every host (`beckbook-pro`, the work Mac, `bambi`, `coder`, `figment`, `thumper`, `sweetums`) plus the `sweetums` and `thumper` host keys, but most secrets name only some of them: `figment`, `thumper`, and `sweetums` user keys are recipients of `atuin-key` only, so a Home Manager secret enabled there decrypts nothing until its rules entry adds them and `agenix -r` is run. `thumper`'s system-level secrets decrypt with its host key. Darwin has no system-level agenix module; uncomment `inputs.agenix.darwinModules.default` in `mkDarwin` if a launchd daemon needs one.
+- **Recipient gaps.** `agenix-rules.nix` lists user keys for every host (`beckbook-pro`, `dumbo`, the work Mac, `bambi`, `coder`, `figment`, `thumper`, `sweetums`) plus the `sweetums` and `thumper` host keys, but most secrets name only some of them: `figment`, `thumper`, and `sweetums` user keys are recipients of `atuin-key` only, and `dumbo`'s of `github-token` only (which every user key can decrypt), so a Home Manager secret enabled there decrypts nothing until its rules entry adds them and `agenix -r` is run. `thumper`'s system-level secrets decrypt with its host key. Darwin has no system-level agenix module; uncomment `inputs.agenix.darwinModules.default` in `mkDarwin` if a launchd daemon needs one.
 - **Keep an editing key.** Every secret should include a user key you hold, or nobody can run `agenix -e` on it again.
 - **Replacing a value needs no key.** Piped input skips decryption: `printf '%s\n' "$value" | agenix -e <name>.age` (from `secrets/`) re-encrypts to the current recipients from any machine, including one that holds none of them (`thumper`). Interactive editing and `agenix -r` still need a key that decrypts the old file.
 - **Rekey after recipient changes.** Changing a key in `agenix-rules.nix` doesn't touch existing `.age` files. `agenix -r` (from `secrets/`) re-encrypts them, and needs a key that can decrypt each one.
 - **New `.age` files must be `git add`ed** before a flake build can see them.
 - **Give HM secrets an explicit `path` when a config file points at them.** The HM module's default path contains `$(getconf DARWIN_USER_TEMP_DIR)` or `${XDG_RUNTIME_DIR}`, which only its decrypt script expands; a tool reading the path from a config file sees it literally. Set `path` to a fixed location (the secret is symlinked there), as `attic-token` does.
-- **Shared secrets are opt-in per host.** A secret declared in a shared layer for every host (e.g. `attic-token` in `modules/home/base.nix`) sets `enable = lib.mkDefault false`, and each host whose key is a recipient sets `age.secrets.<name>.enable = true`. A secret enabled on a host that can't decrypt it makes the agenix service fail on every switch. `beckbook-pro` enables `attic-token`; `beckbook-pro`, `bambi`, `figment`, `thumper`, and `sweetums` enable `atuin-key` (see Atuin history sync).
+- **Shared secrets are opt-in per host.** A secret declared in a shared layer for every host (e.g. `attic-token` in `modules/home/base.nix`) sets `enable = lib.mkDefault false`, and each host whose key is a recipient sets `age.secrets.<name>.enable = true`. A secret enabled on a host that can't decrypt it makes the agenix service fail on every switch. `beckbook-pro` enables `attic-token`; `beckbook-pro`, `bambi`, `figment`, `thumper`, and `sweetums` enable `atuin-key` (see Atuin history sync); every host enables `github-token` (see GitHub token for flake fetches).
 - **Home Manager on Linux decrypts from a systemd user service.** The HM module installs `systemd.user.services.agenix` and has no activation-time fallback. On a host without a systemd user session (possibly Coder workspace containers) secrets never appear and `XDG_RUNTIME_DIR` may be unset. Verify with `systemctl --user status agenix` before relying on HM secrets there. If it's absent, add a `home.activation` entry that runs `config.systemd.user.services.agenix.Service.ExecStart` and set an explicit `age.secretsDir`/`age.secretsMountPoint`.
 - **`agenix-rules.nix`, not `secrets.nix`.** agenix 0.15 deprecates auto-discovery of `secrets.nix`. It finds `agenix-rules.nix` in the current or a parent directory and resolves secret paths relative to it.
 
@@ -194,6 +197,13 @@ custom.k3s.configAgeFile = ../../../secrets/thumper-k3s-config.age;
 custom.githubRunner.tokenAgeFile = ../../../secrets/thumper-github-runner.age;
 ```
 
+### GitHub token for flake fetches
+Nix authenticates GitHub API calls (`github:` inputs) with `access-tokens`; without a token it gets 60 requests an hour, and with an invalid one every fetch fails with `HTTP error 401` / `Bad credentials`. The token is `secrets/github-token.age`, a whole `nix.conf` line (`access-tokens = github.com=<PAT>`), not a bare token. It is a PAT with no permissions, encrypted to every user key (the work Mac's included) and enabled on every host.
+
+- **Wiring.** `modules/home/base.nix` declares `age.secrets.github-token` (off by default) at `~/.config/nix/access-tokens.conf`, and when it's enabled adds `!include` of that path to the Home Manager–managed `~/.config/nix/nix.conf` (setting `nix.package` to Lix, which Home Manager needs to validate the file). Nix reads the user's `nix.conf` after `/etc/nix/nix.conf`, so this replaces any system-level `access-tokens`, including the stale one the private flake's `common.nix` still sets for the work Mac.
+- **`!include` is forgiving.** Lix skips a missing or unreadable include, so Nix keeps working before agenix has decrypted the secret, and Home Manager's build-time `nix.conf` check passes. On a Coder workspace without a systemd user session the secret is never decrypted, so fetches there stay unauthenticated (see Secrets: agenix).
+- **Rotating it.** From `secrets/`, in fish: `read -s PAT; printf 'access-tokens = github.com=%s\n' $PAT | agenix -e github-token.age` (piped input needs no decryption key), then `nh home switch`. If the old token is already dead, that switch can't fetch inputs; run it once with `NIX_CONFIG="access-tokens = github.com="(gh auth token)` set.
+
 ### Atuin history sync
 Every host except the work Mac and `coder` syncs shell history to `https://shellsync.cmb.software`, set per host with `programs.atuin.settings.sync_address`. Sync encryption uses one shared key, `secrets/atuin-key.age` (a copy of atuin's `key` file), recipients listed explicitly in `agenix-rules.nix` rather than through `users`, so work machines never get it.
 
@@ -203,7 +213,7 @@ Every host except the work Mac and `coder` syncs shell history to `https://shell
 - **Login is still per host.** The sync session lives in atuin's local `meta.db`, so run `atuin login -u <user>` once per host and leave the key prompt blank to use the key file. Typing a different key there makes atuin re-encrypt the store and rewrite `key_path`, which fails on the read-only secret.
 
 ### Private config
-Sensitive values live in a separate private flake: `nix-config-private`. It provides `darwinModules.<hostname>` for each Darwin host. Pass `--override-input nix-config-private path:$HOME/.config/nix-config-private` when you need the local private path instead of the locked remote input. The private flake is being retired in favor of agenix secrets. Never commit secrets or machine-private values.
+Work-only values live in a separate private flake, `nix-config-private`, which only `mac-h99xrph3j9` imports (`darwinModules.mac-h99xrph3j9`, from `hosts/darwin/mac-h99xrph3j9/default.nix`). Flake inputs are fetched lazily, so every other host evaluates without access to it; personal values go in agenix secrets instead. Pass `--override-input nix-config-private path:$HOME/.config/nix-config-private` when you need the local private path instead of the locked remote input. The private flake is being retired in favor of agenix secrets. Never commit secrets or machine-private values.
 
 ### Nix config: accept-flake-config
 `modules/shared/nix.nix` sets `nix.settings.accept-flake-config = true` on every host, which auto-accepts `nixConfig` from flakes (e.g. `extra-substituters`). This is what allows `flake.nix`'s `nixConfig.extra-substituters` to take effect without manual confirmation.

@@ -27,6 +27,7 @@
   programs.atuin.settings.sync_address = "https://shellsync.cmb.software";
   # This host's user key is a recipient (secrets/agenix-rules.nix)
   age.secrets.atuin-key.enable = true;
+  age.secrets.github-token.enable = true;
 
   # only true on darwin by default
   custom.git.githubCredentialHelper.enable = true;

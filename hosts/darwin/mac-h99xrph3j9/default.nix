@@ -8,6 +8,9 @@
 }:
 {
   imports = [
+    # The work username (the `username`/`userHome` args above), work email,
+    # certificates, and the rodeo package. No other host uses the private flake.
+    inputs.nix-config-private.darwinModules.mac-h99xrph3j9
     # Home Manager runs inside nix-darwin on this host (beckbook-pro runs it standalone)
     inputs.home-manager.darwinModules.home-manager
     ../../../modules/shared/machine.nix
@@ -43,8 +46,12 @@
 
     home.stateVersion = "25.05";
 
+    # The checkout here is still at the old location
+    programs.nh.flake = "${userHome}/.config/nix-config";
+
     # This host's user key is a recipient (secrets/agenix-rules.nix)
     age.secrets.attic-token.enable = true;
+    age.secrets.github-token.enable = true;
 
     programs.k9s.views = {
       "v1/pods" = {
