@@ -116,6 +116,15 @@
         self.overlays.agenix
       ];
 
+      # Standalone Home Manager configs import nixpkgs themselves, so they
+      # can't see the system modules' nixpkgs.config (modules/darwin/defaults.nix,
+      # modules/nixos/defaults.nix, modules/system-manager/defaults.nix). Every
+      # host allows unfree packages.
+      nixpkgsConfig = {
+        allowUnfree = true;
+        allowUnfreePredicate = (_: true);
+      };
+
       mkDarwin =
         hostname:
         nix-darwin.lib.darwinSystem {
@@ -209,11 +218,7 @@
           pkgs = import inputs.nixpkgs {
             system = "aarch64-darwin";
             overlays = hostOverlays;
-            # Matches modules/darwin/defaults.nix, which this config can't see
-            config = {
-              allowUnfree = true;
-              allowUnfreePredicate = (_: true);
-            };
+            config = nixpkgsConfig;
           };
           extraSpecialArgs = { inherit inputs; };
           modules = [
@@ -226,11 +231,7 @@
           pkgs = import inputs.nixpkgs {
             system = "aarch64-darwin";
             overlays = hostOverlays;
-            # Matches modules/darwin/defaults.nix, which this config can't see
-            config = {
-              allowUnfree = true;
-              allowUnfreePredicate = (_: true);
-            };
+            config = nixpkgsConfig;
           };
           extraSpecialArgs = { inherit inputs; };
           modules = [
@@ -242,6 +243,7 @@
           pkgs = import inputs.nixpkgs {
             system = "x86_64-linux";
             overlays = hostOverlays;
+            config = nixpkgsConfig;
           };
           extraSpecialArgs = { inherit inputs; };
           modules = [
@@ -253,6 +255,7 @@
           pkgs = import inputs.nixpkgs {
             system = "x86_64-linux";
             overlays = hostOverlays;
+            config = nixpkgsConfig;
           };
           extraSpecialArgs = { inherit inputs; };
           modules = [
@@ -264,6 +267,7 @@
           pkgs = import inputs.nixpkgs {
             system = "x86_64-linux";
             overlays = hostOverlays;
+            config = nixpkgsConfig;
           };
           extraSpecialArgs = { inherit inputs; };
           modules = [
@@ -278,6 +282,7 @@
           pkgs = import inputs.nixpkgs {
             system = "x86_64-linux";
             overlays = hostOverlays;
+            config = nixpkgsConfig;
           };
           extraSpecialArgs = { inherit inputs; };
           modules = [

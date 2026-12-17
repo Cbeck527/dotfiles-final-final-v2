@@ -60,7 +60,6 @@
 
   home.packages = with pkgs; [
     aria2
-    container
     jellyfin-ffmpeg
     tart
     xcodes

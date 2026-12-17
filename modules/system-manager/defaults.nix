@@ -5,6 +5,9 @@
   # is what the GitHub runner's jobs run.
   imports = [ ../shared/nix.nix ];
 
+  # Every host allows unfree packages (see nixpkgsConfig in flake.nix)
+  nixpkgs.config.allowUnfree = true;
+
   # Keep system-manager away from /etc/nix: the Lix installer wrote nix.conf,
   # and trusted-users lives in nix.custom.conf next to it.
   nix.enable = false;

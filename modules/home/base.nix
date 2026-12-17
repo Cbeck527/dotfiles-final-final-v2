@@ -292,7 +292,6 @@
     # Development Tools
     age
     chezmoi
-    git-lfs
     hexyl
     vim
 
