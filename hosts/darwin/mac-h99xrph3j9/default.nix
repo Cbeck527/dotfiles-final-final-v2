@@ -8,6 +8,9 @@
 }:
 {
   imports = [
+    # The work username (the `username`/`userHome` args above), work email,
+    # certificates, and the rodeo package. No other host uses the private flake.
+    inputs.nix-config-private.darwinModules.mac-h99xrph3j9
     # Home Manager runs inside nix-darwin on this host (beckbook-pro runs it standalone)
     inputs.home-manager.darwinModules.home-manager
     ../../../modules/shared/machine.nix

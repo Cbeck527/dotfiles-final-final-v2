@@ -75,7 +75,9 @@
 
     rex.url = "https://pkgs.superlogical.com/rex/nix/snapshot.tar.gz";
 
-    # private config with sensitive information
+    # Private config for the work Mac only, imported by
+    # hosts/darwin/mac-h99xrph3j9. Inputs are fetched lazily, so other hosts
+    # evaluate without access to it.
     nix-config-private.url = "git+ssh://git@github.com/cbeck527/nix-config-private.git";
   };
 
@@ -86,7 +88,6 @@
       nix-darwin,
       home-manager,
       nix-homebrew,
-      nix-config-private,
       ...
     }@inputs:
     let
@@ -115,12 +116,6 @@
         self.overlays.agenix
       ];
 
-      # Hosts without their own darwinModules entry in nix-config-private
-      # borrow another host's. Remove an entry once the private flake has one.
-      privateDarwinModule = {
-        dumbo = "beckbook-pro";
-      };
-
       mkDarwin =
         hostname:
         nix-darwin.lib.darwinSystem {
@@ -139,7 +134,6 @@
             # module in modules/home/base.nix. If enabled, add the host's key
             # to secrets/agenix-rules.nix and run `agenix -r` from secrets/.
             # inputs.agenix.darwinModules.default
-            nix-config-private.darwinModules.${privateDarwinModule.${hostname} or hostname}
             ./hosts/darwin/${hostname}/default.nix
           ];
         };
