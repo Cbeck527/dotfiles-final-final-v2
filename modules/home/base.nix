@@ -176,6 +176,25 @@
     };
   };
 
+  # GitHub token for flake fetches (5000 API requests/hr instead of 60), stored
+  # as a whole nix.conf line: `access-tokens = github.com=<PAT>`. Off by default,
+  # like attic-token. The user's nix.conf is read after /etc/nix/nix.conf, so
+  # this replaces any system-level access-tokens. `!include` skips a missing or
+  # unreadable file, so Nix still works before agenix has decrypted it.
+  age.secrets.github-token = {
+    enable = lib.mkDefault false;
+    file = ../../secrets/github-token.age;
+    # Nix reads the !include path literally (see attic-token)
+    path = "${config.xdg.configHome}/nix/access-tokens.conf";
+  };
+
+  nix = lib.mkIf config.age.secrets.github-token.enable {
+    # Home Manager needs a package to validate the generated nix.conf. Linux
+    # hosts already set it in modules/shared/nix.nix.
+    package = lib.mkDefault pkgs.lix;
+    extraOptions = "!include ${config.age.secrets.github-token.path}";
+  };
+
   # Atuin sync encryption key, the same on every host that syncs. Off by default,
   # like attic-token: hosts whose user key is a recipient opt in with
   # `age.secrets.atuin-key.enable = true;` (sweetums uses a system secret).

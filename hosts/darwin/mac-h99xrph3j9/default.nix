@@ -48,6 +48,7 @@
 
     # This host's user key is a recipient (secrets/agenix-rules.nix)
     age.secrets.attic-token.enable = true;
+    age.secrets.github-token.enable = true;
 
     programs.k9s.views = {
       "v1/pods" = {

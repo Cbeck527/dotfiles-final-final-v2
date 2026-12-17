@@ -17,6 +17,7 @@ let
   chris-figment = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIKVId4aY1wGjO10MLn6DiYFkt/FJLwiA2FMS01PoZ4UV";
   chris-thumper = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFXocHcjP58YFg0X/gah0LHFFMYzkkXO2Fu7+On8lvsP";
   chris-sweetums = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDMgQBGWzTQcFzLvECKGtxFFmC/FPl16MTh0XAfpAY49";
+  chris-dumbo = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAID9BcB2Udmh/iMD2de+8XEyB+NaX4sXz2H+Mow2Bqiwk";
 
   # Host keys (/etc/ssh/ssh_host_ed25519_key.pub), for system-level secrets
   sweetums = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIF6e/+yORAv3DkHmvC4gBc6aUiiqxo7AvP0Uu+ik9CPw";
@@ -37,6 +38,20 @@ in
   "atuin-key.age".publicKeys = [
     chris-beckbook-pro
     chris-bambi
+    chris-figment
+    chris-thumper
+    chris-sweetums
+  ];
+
+  # nix.conf fragment `access-tokens = github.com=<PAT>`, !included from the
+  # user's nix.conf (modules/home/base.nix) so flake fetches authenticate.
+  # Every user key, the work Mac's included: the PAT has no permissions.
+  "github-token.age".publicKeys = [
+    chris-beckbook-pro
+    chris-dumbo
+    chris-mac-h99xrph3j9
+    chris-bambi
+    christopher-becker-coder
     chris-figment
     chris-thumper
     chris-sweetums

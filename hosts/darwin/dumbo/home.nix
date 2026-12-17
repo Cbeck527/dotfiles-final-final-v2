@@ -21,6 +21,10 @@
   home.homeDirectory = "/Users/chris";
   home.stateVersion = "26.11";
 
+  # This host's user key is a recipient of github-token only
+  # (secrets/agenix-rules.nix)
+  age.secrets.github-token.enable = true;
+
   # Off until this host's user key is a recipient in secrets/agenix-rules.nix
   # and the secrets are re-encrypted (`agenix -r` from a host that can decrypt
   # them). Enabled without that, the agenix service fails on every switch.
