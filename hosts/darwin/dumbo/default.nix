@@ -22,7 +22,6 @@
   # so dotfile changes don't need sudo.
 
   homebrew.casks = [
-    "iina"
     "xcodes-app"
   ];
 }
