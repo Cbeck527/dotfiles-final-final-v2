@@ -20,9 +20,6 @@
   age.secrets.atuin-key.enable = true;
   age.secrets.github-token.enable = true;
 
-  # The checkout here is still at the old location
-  programs.nh.flake = "${config.home.homeDirectory}/.config/nix-config";
-
   programs.atuin = {
     settings = {
       sync_address = "https://shellsync.cmb.software";
