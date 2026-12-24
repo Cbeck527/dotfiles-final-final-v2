@@ -115,6 +115,7 @@
         self.overlays.fenix
         self.overlays.terraform-157
         self.overlays.llm-agents
+        self.overlays.backplane
         self.overlays.gitea-cli
         self.overlays.datadog-pup
         self.overlays.agenix
@@ -175,6 +176,10 @@
               pi
               ;
           };
+
+        backplane = _: prev: {
+          backplane = prev.callPackage ./packages/backplane.nix { };
+        };
 
         gitea-cli = _: prev: {
           gitea-cli = prev.callPackage ./packages/gitea-cli.nix { };
