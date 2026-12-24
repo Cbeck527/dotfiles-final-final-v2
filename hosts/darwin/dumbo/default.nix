@@ -4,7 +4,6 @@
     ../../../modules/shared/machine.nix
     ../../../modules/darwin/defaults.nix
     ../../../modules/darwin/homebrew.nix
-    ../../../modules/darwin/services.nix
     ../../../modules/darwin/user.nix
   ];
 

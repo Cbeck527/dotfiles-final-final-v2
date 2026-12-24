@@ -147,6 +147,17 @@
   # Use touch ID for sudo auth
   security.pam.services.sudo_local.touchIdAuth = true;
 
+  # TODO: configure sleep policy via nix-darwin (replaces the old launchd
+  # `caffeinate -i -u -s -d` daemon that lived in modules/darwin/services.nix).
+  # Values are idle minutes (>0) or "never"; consider setting per-host (e.g.
+  # "never" on dumbo vs. laptop-friendly timeouts on beckbook-pro).
+  # power.sleep = {
+  #   computer = "never";
+  #   display = "never";
+  #   harddisk = "never";
+  #   allowSleepByPowerButton = false;
+  # };
+
   # Used for backwards compatibility, please read the changelog before changing.
   # $ darwin-rebuild changelog
   system.stateVersion = 6;

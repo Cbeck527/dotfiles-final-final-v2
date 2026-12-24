@@ -1,61 +1,14 @@
 {
   config,
-  lib,
   ...
 }:
 
-let
-  baseCasks = [
-    # Terminal emulators
-    "ghostty"
-
-    # Browsers
-    "firefox"
-    "google-chrome"
-    "orion"
-
-    # Productivity
-    "alfred"
-    "contexts"
-    "rectangle-pro"
-    "textexpander"
-    "cleanshot"
-    "markdown-preview"
-
-    # Development
-    "sublime-text"
-    "sublime-merge"
-    "yaak"
-
-    # QuickLook plugins
-    "qlmarkdown"
-    "qlstephen"
-    "syntax-highlight"
-    "suspicious-package"
-
-    # Utilities
-    "bartender"
-    "choosy"
-    "apparency"
-    "keka"
-    "mole-app"
-    "1password"
-    "1password-cli"
-
-  ];
-in
 {
-  options.custom.homebrew.excludeCasks = lib.mkOption {
-    type = lib.types.listOf lib.types.str;
-    default = [ ];
-    description = "Casks to exclude from homebrew installation";
-  };
-
   # nix-homebrew installs Homebrew itself (nix-darwin's `homebrew` module below
   # only runs `brew bundle` against an existing install). Homebrew is only used
   # for casks, so no taps are pinned: casks come from Homebrew's JSON API, and
   # `brew tap` still works for any third-party tap.
-  config.nix-homebrew = {
+  nix-homebrew = {
     enable = true;
     enableRosetta = true;
     user = config.machine.username;
@@ -73,7 +26,7 @@ in
   };
 
   # manage homebrew taps, formulae, casks etc with nix-darwin
-  config.homebrew = {
+  homebrew = {
     enable = true;
     enableFishIntegration = true;
 
@@ -93,6 +46,42 @@ in
       cleanup = "uninstall";
     };
 
-    casks = lib.filter (c: !(builtins.elem c config.custom.homebrew.excludeCasks)) baseCasks;
+    casks = [
+      # Terminal emulators
+      "ghostty"
+
+      # Browsers
+      "firefox"
+      "google-chrome"
+      "orion"
+
+      # Productivity
+      "alfred"
+      "contexts"
+      "rectangle-pro"
+      "textexpander"
+      "cleanshot"
+      "markdown-preview"
+
+      # Development
+      "sublime-text"
+      "sublime-merge"
+      "yaak"
+
+      # QuickLook plugins
+      "qlmarkdown"
+      "qlstephen"
+      "syntax-highlight"
+      "suspicious-package"
+
+      # Utilities
+      "bartender"
+      "choosy"
+      "apparency"
+      "keka"
+      "mole-app"
+      "1password"
+      "1password-cli"
+    ];
   };
 }
