@@ -350,24 +350,6 @@
         "type": "github"
       }
     },
-    "nix-config-private": {
-      "inputs": {
-        "rodeo-src": "rodeo-src"
-      },
-      "locked": {
-        "lastModified": 1791998220,
-        "narHash": "sha256-FkHOmYpTq/320RfwAefN2TcWA2VlZZ+FkLPL/fp56SU=",
-        "ref": "refs/heads/trunk",
-        "rev": "1c72304df22ac4b8e239ea71114105e64ea084fd",
-        "revCount": 17,
-        "type": "git",
-        "url": "ssh://git@github.com/cbeck527/nix-config-private.git"
-      },
-      "original": {
-        "type": "git",
-        "url": "ssh://git@github.com/cbeck527/nix-config-private.git"
-      }
-    },
     "nix-darwin": {
       "inputs": {
         "nixpkgs": [
@@ -457,22 +439,6 @@
         "owner": "NixOS",
         "ref": "nixos-26.05",
         "repo": "nixpkgs",
-        "type": "github"
-      }
-    },
-    "nixpkgs-terraform-157": {
-      "locked": {
-        "lastModified": 1694532065,
-        "narHash": "sha256-acTUGELlTQMcEX1ibwK581dU452DcFjlOewyAqne8Hk=",
-        "owner": "nixos",
-        "repo": "nixpkgs",
-        "rev": "9204ded9bd5d64ccff9341c6f9eb4407ed6f1c01",
-        "type": "github"
-      },
-      "original": {
-        "owner": "nixos",
-        "repo": "nixpkgs",
-        "rev": "9204ded9bd5d64ccff9341c6f9eb4407ed6f1c01",
         "type": "github"
       }
     },
@@ -580,22 +546,6 @@
         "url": "https://pkgs.superlogical.com/rex/nix/snapshot.tar.gz"
       }
     },
-    "rodeo-src": {
-      "flake": false,
-      "locked": {
-        "lastModified": 1791909470,
-        "narHash": "sha256-WDBLw0xuB67QcKz/0U8nGvPhop170S+oCnJfKVd0GEo=",
-        "ref": "refs/heads/master",
-        "rev": "1e109cd15a53da6ec175023bca593329fa44ec61",
-        "revCount": 733,
-        "type": "git",
-        "url": "ssh://git@github.com/HealthByRo/rodeo.git"
-      },
-      "original": {
-        "type": "git",
-        "url": "ssh://git@github.com/HealthByRo/rodeo.git"
-      }
-    },
     "root": {
       "inputs": {
         "agenix": "agenix",
@@ -604,11 +554,9 @@
         "home-manager": "home-manager",
         "llm-agents-nix": "llm-agents-nix",
         "my-prompt": "my-prompt",
-        "nix-config-private": "nix-config-private",
         "nix-darwin": "nix-darwin",
         "nix-homebrew": "nix-homebrew",
         "nixpkgs": "nixpkgs_4",
-        "nixpkgs-terraform-157": "nixpkgs-terraform-157",
         "rex": "rex",
         "system-manager": "system-manager",
         "treefmt-nix": "treefmt-nix"

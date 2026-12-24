@@ -24,9 +24,6 @@
     # use unstable
     nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
 
-    # Pinned for terraform 1.5.7 (last MPL-licensed version)
-    nixpkgs-terraform-157.url = "github:nixos/nixpkgs/9204ded9bd5d64ccff9341c6f9eb4407ed6f1c01";
-
     nix-darwin = {
       url = "github:LnL7/nix-darwin/master";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -78,11 +75,6 @@
     };
 
     rex.url = "https://pkgs.superlogical.com/rex/nix/snapshot.tar.gz";
-
-    # Private config for the work Mac only, imported by
-    # hosts/darwin/mac-h99xrph3j9. Inputs are fetched lazily, so other hosts
-    # evaluate without access to it.
-    nix-config-private.url = "git+ssh://git@github.com/cbeck527/nix-config-private.git";
   };
 
   outputs =
@@ -113,11 +105,9 @@
       # it names, so an overlay a host never uses costs nothing.
       hostOverlays = [
         self.overlays.fenix
-        self.overlays.terraform-157
         self.overlays.llm-agents
         self.overlays.backplane
         self.overlays.gitea-cli
-        self.overlays.datadog-pup
         self.overlays.agenix
       ];
 
@@ -138,9 +128,8 @@
           modules = [
             { nixpkgs.overlays = hostOverlays; }
             nix-homebrew.darwinModules.nix-homebrew
-            # Home Manager is not loaded here: hosts that embed it import
-            # home-manager.darwinModules.home-manager themselves, and the rest
-            # run it standalone from homeConfigurations.
+            # Home Manager is not loaded here: Darwin hosts run it standalone
+            # from homeConfigurations.
             # System-level agenix secrets (decrypted with the Mac's
             # /etc/ssh/ssh_host_ed25519_key into /run/agenix), for launchd
             # daemons that run outside the user session. Off because
@@ -154,13 +143,6 @@
     in
     {
       overlays = {
-        terraform-157 = _: prev: {
-          terraform_1_5_7 =
-            (import inputs.nixpkgs-terraform-157 {
-              inherit (prev.stdenv.hostPlatform) system;
-            }).terraform_1;
-        };
-
         llm-agents =
           _: prev:
           let
@@ -185,10 +167,6 @@
           gitea-cli = prev.callPackage ./packages/gitea-cli.nix { };
         };
 
-        datadog-pup = _: prev: {
-          datadog-pup = prev.callPackage ./packages/datadog-pup.nix { };
-        };
-
         fenix = fenix.overlays.default;
 
         # Exposes the `agenix` CLI as pkgs.agenix
@@ -197,12 +175,8 @@
 
       # macOS configurations
       darwinConfigurations = {
-        # Personal
         beckbook-pro = mkDarwin "beckbook-pro";
         dumbo = mkDarwin "dumbo";
-
-        # work
-        mac-h99xrph3j9 = mkDarwin "mac-h99xrph3j9";
       };
 
       # NixOS configurations
@@ -281,21 +255,6 @@
           extraSpecialArgs = { inherit inputs; };
           modules = [
             ./hosts/linux/thumper/default.nix
-          ];
-        };
-
-        # Shared config for every Coder workspace (hosts/linux/coder). Workspace
-        # hostnames are throwaway, so it is keyed by username alone, which
-        # `nh home` falls back to after `<user>@<hostname>`.
-        christopher-becker = home-manager.lib.homeManagerConfiguration {
-          pkgs = import inputs.nixpkgs {
-            system = "x86_64-linux";
-            overlays = hostOverlays;
-            config = nixpkgsConfig;
-          };
-          extraSpecialArgs = { inherit inputs; };
-          modules = [
-            ./hosts/linux/coder/default.nix
           ];
         };
       };
