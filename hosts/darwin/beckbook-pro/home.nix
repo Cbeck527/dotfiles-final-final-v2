@@ -29,7 +29,15 @@
     };
   };
 
+  # Backplane.app expects this layout. Keep the parent writable for the guard's locks.
+  home.file = {
+    ".local/share/backplane/CURRENT".source = "${pkgs.backplane}/share/backplane/CURRENT";
+    ".local/share/backplane/backplane".source = "${pkgs.backplane}/share/backplane/backplane";
+    ".local/share/backplane/builds".source = "${pkgs.backplane}/share/backplane/builds";
+  };
+
   home.packages = with pkgs; [
+    backplane
     cowsay
     fortune
     jellyfin-ffmpeg
