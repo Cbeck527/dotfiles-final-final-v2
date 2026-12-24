@@ -17,8 +17,8 @@ I am trying to be good at computers.
 (and username, for Home Manager):
 
 - `nh darwin switch`: the macOS system (sudo)
-- `nh home switch`: standalone Home Manager (every host except the work Mac
-  and `sweetums`, where it is part of the system), no sudo
+- `nh home switch`: standalone Home Manager (every host except `sweetums`,
+  where it is part of the system), no sudo
 - `nh os switch`: a NixOS host; add `--target-host`/`--build-host` to deploy
   over SSH
 - `nix flake update [input...]`, `nix flake check`, `nix fmt`
@@ -38,7 +38,7 @@ read on its own:
   Macs, and `dev` on machines I write code on.
 - `modules/shared/`: options and Nix settings used by every platform.
 - `packages/`: Home Manager program modules (fish, git, tmux, ...) and custom
-  package derivations (`gitea-cli`, `datadog-pup`).
+  package derivations (`backplane`, `gitea-cli`).
 - `secrets/`: agenix-encrypted secrets.
 
 See [AGENTS.md](AGENTS.md) for the details.

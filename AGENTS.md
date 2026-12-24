@@ -9,12 +9,10 @@ A Nix flake, run with **Lix**, not CppNix (`nix.package = pkgs.lix` in `modules/
 | --- | --- | --- |
 | `beckbook-pro` | `darwinConfigurations`, `homeConfigurations."chris@beckbook-pro"` | personal laptop |
 | `dumbo` | `darwinConfigurations`, `homeConfigurations."chris@dumbo"` | personal Mac mini |
-| `mac-h99xrph3j9` | `darwinConfigurations` (Home Manager embedded) | work Mac |
 | `sweetums` | `nixosConfigurations` (Home Manager embedded) | KVM VPS |
 | `bambi` | `homeConfigurations."chris@bambi"` | Linux machine |
 | `figment` | `homeConfigurations."chris@figment"` | Debian 13 workstation, NVIDIA RTX 5090 |
 | `thumper` | `homeConfigurations."chris@thumper"`, `systemConfigs.thumper` | bare-metal Debian 13: single-node k3s, GitHub Actions runners |
-| `coder` | `homeConfigurations.christopher-becker` | every Coder workspace |
 
 ## Layout
 - `flake.nix`: inputs, overlays, and every host output
@@ -24,7 +22,7 @@ A Nix flake, run with **Lix**, not CppNix (`nix.package = pkgs.lix` in `modules/
 - `modules/shared/`: options and Nix settings every platform imports
 - `packages/`: reusable Home Manager program modules, and `callPackage` derivations exposed through overlays of the same name in `flake.nix`
 - `secrets/`: agenix rules and encrypted secrets (see Secrets)
-- `scripts/`: the flake input audit and the Coder login-shell helper
+- `scripts/`: the flake input audit
 - `installer/`: Cloudflare Worker that serves the bootstrap script at `dotfiles.cmb.software` (its own flake and pnpm workspace; see `installer/README.md`)
 - `cache-infra/`: Railway infrastructure for the Attic binary cache at `nix.cmb.software` (its own flake; see `cache-infra/.railway/README.md`)
 - `etc/doc/`: README assets
@@ -33,8 +31,8 @@ Put new config where it applies: system behavior in the matching `modules/<platf
 
 ### Conventions
 - **Each host file imports its layers explicitly.** There is no shared Home Manager wiring module, by design: repetition is preferred over indirection, so a host file alone shows what its user gets. Layers are plain Home Manager modules, so the same file works embedded in nix-darwin/NixOS or standalone.
-- **Embedded or standalone.** Home Manager is embedded in the system config on `mac-h99xrph3j9` and `sweetums` (their host files import `home-manager.{darwin,nixos}Modules.home-manager`; `mkDarwin` doesn't), so a system switch applies it. Every other host runs it standalone from `homeConfigurations`, so dotfile changes apply without sudo.
-- **Output keys follow `nh home`'s lookup**: `"<user>@<hostname>"`, then `<user>`. A new standalone host gets a `"<user>@<hostname>"` key. `coder` is keyed by username alone (see Coder workspaces). `installer/src/bootstrap.sh` hardcodes some of these names.
+- **Embedded or standalone.** Home Manager is embedded in the system config on `sweetums` (`flake.nix` loads `home-manager.nixosModules.home-manager`), so a system switch applies it. Every other host runs it standalone from `homeConfigurations`, so dotfile changes apply without sudo.
+- **Output keys follow `nh home`'s lookup**: `"<user>@<hostname>"`, then `<user>`. A new standalone host gets a `"<user>@<hostname>"` key. `installer/src/bootstrap.sh` hardcodes some of these names.
 - **Layer order is `base` → `darwin` → `dev` → extras.** `home.packages` follows import order, so reordering changes the derivation hash without changing the package set.
 - **Use `config.home.homeDirectory` inside Home Manager modules**, not `config.machine.*`: the `machine` options exist at the system level, not in Home Manager's scope on embedded hosts.
 - **Set per-host differences in the narrowest layer or host file**, not with `mkForce` overrides.
@@ -42,7 +40,7 @@ Put new config where it applies: system behavior in the matching `modules/<platf
 - **Every host gets every overlay** (`hostOverlays`) **and allows unfree packages.** Standalone Home Manager configs import nixpkgs themselves, so they can't see a system module's `nixpkgs.config`; each passes `config = nixpkgsConfig` from `flake.nix`.
 
 ## Commands
-There is no task runner: use `nh` and `nix` directly. `programs.nh.flake` (`modules/home/base.nix`) sets `NH_FLAKE` to `~/src/dotfiles`; `beckbook-pro` and `mac-h99xrph3j9` override it to `~/.config/nix-config` until their checkouts move. `nh` picks the config by hostname (and username, for Home Manager).
+There is no task runner: use `nh` and `nix` directly. `programs.nh.flake` (`modules/home/base.nix`) sets `NH_FLAKE` to `~/src/dotfiles`; `beckbook-pro` overrides it to `~/.config/nix-config` until its checkout moves. `nh` picks the config by hostname (and username, for Home Manager).
 
 - `nh darwin switch` / `nh darwin build`: the nix-darwin system (`nh` runs `sudo` itself for the switch).
 - `nh home switch` / `nh home build`: standalone Home Manager, as the user. `-c <name>` selects an output explicitly. `HOME_MANAGER_BACKUP_EXT=hm-backup` moves colliding files aside; `-b <ext>` overrides it.
@@ -59,13 +57,9 @@ Before `nh` is installed (a fresh machine), activate with Nix directly: `sudo ./
 
 ### Flake inputs
 - **Cached inputs must not `follows` our nixpkgs.** An input's CI cache only holds builds made against that input's own locked nixpkgs. `my-prompt` therefore has no `inputs.nixpkgs.follows`; adding one changes its derivation and every host compiles it from source again. `system-manager` is the deliberate exception (see system-manager).
-- **Inputs are fetched lazily.** A host's evaluation only fetches the inputs it uses, so every host except the work Mac evaluates without access to `nix-config-private`. A bare `nix flake update` re-locks every input and does fetch it, so it fails anywhere that can't reach the private repo (such as thumper); name the other inputs instead (`nix flake update nixpkgs home-manager ...`), and Lix keeps the private input's lock entry.
-
-### Private config
-`nix-config-private` holds work-only values and is used only by `mac-h99xrph3j9`, which imports `darwinModules.mac-h99xrph3j9` from its host file and gets `username`/`userHome` from it through `_module.args`. Personal hosts keep private values in agenix secrets instead. To use a local checkout of the private flake, pass `--override-input nix-config-private path:$HOME/.config/nix-config-private` (after `--` for `nh`). The work Mac only fully evaluates where the private repos its module fetches are reachable.
 
 ### Darwin sandbox: off until Lix supports macOS 27
-The Darwin Nix sandbox is temporarily `false`: macOS 27's `sandbox-exec` rejects Lix's generated profile, so every sandboxed local build exits 1 with no build log ([lix#1304](https://git.lix.systems/lix-project/lix/issues/1304)). Once a fixed Lix is in the lock, set it back to `"relaxed"`, not `true`: `modules/darwin/emacs-macport.nix` (imported by the work Mac) sets `__noChroot = true` on Emacs, whose byte-compilation scans `/etc/ssl/certs`.
+The Darwin Nix sandbox is temporarily `false`: macOS 27's `sandbox-exec` rejects Lix's generated profile, so every sandboxed local build exits 1 with no build log ([lix#1304](https://git.lix.systems/lix-project/lix/issues/1304)). Once a fixed Lix is in the lock, set it back to `"relaxed"`, not `true`: `modules/darwin/emacs-macport.nix` sets `__noChroot = true` on Emacs, whose byte-compilation scans `/etc/ssl/certs`.
 
 ### Homebrew
 nix-homebrew installs Homebrew, pinned to the `brew` release its flake ships with self-update patched out, so `brew` changes only with `nix flake update nix-homebrew`; don't add a `brew-src` override. Homebrew is for casks only: no taps are pinned, a third-party tap goes in `homebrew.taps`, and nothing auto-updates. A newly added cask that isn't found at activation needs a manual `brew update` first, since the API cache is never refreshed implicitly. Hosts installed before taps were unpinned have `/opt/homebrew/Library/Taps` as a symlink into the Nix store, which nix-homebrew doesn't remove: `sudo rm /opt/homebrew/Library/Taps` once, then switch.
@@ -86,17 +80,17 @@ Secrets committed to this public repo are age-encrypted with [agenix](https://gi
 - **Rekey after recipient changes.** Editing `agenix-rules.nix` doesn't touch existing `.age` files; `agenix -r` does.
 - **New `.age` files must be `git add`ed** before a flake build can see them.
 - **Give Home Manager secrets an explicit `path` when a config file points at them.** The default path contains `$(getconf DARWIN_USER_TEMP_DIR)` or `${XDG_RUNTIME_DIR}`, which only the decrypt script expands; a tool reading the path from a config file sees it literally.
-- **Home Manager on Linux decrypts from a systemd user service** (`agenix.service`), with no activation-time fallback. Without a systemd user session (possibly Coder containers) secrets never appear; check `systemctl --user status agenix`. If it's absent, add a `home.activation` entry that runs `config.systemd.user.services.agenix.Service.ExecStart` and set an explicit `age.secretsDir`/`age.secretsMountPoint`.
+- **Home Manager on Linux decrypts from a systemd user service** (`agenix.service`), with no activation-time fallback. Without a systemd user session secrets never appear; check `systemctl --user status agenix`. If it's absent, add a `home.activation` entry that runs `config.systemd.user.services.agenix.Service.ExecStart` and set an explicit `age.secretsDir`/`age.secretsMountPoint`.
 
 ### GitHub token for flake fetches
 Nix authenticates GitHub API calls (`github:` inputs) with `access-tokens`: without a token it gets 60 requests an hour, and with an invalid one every fetch fails with `HTTP error 401` / `Bad credentials`. The token is `secrets/github-token.age`, a whole `nix.conf` line (`access-tokens = github.com=<PAT>`), not a bare token: a PAT with no permissions, encrypted to every user key and enabled on every host.
 
-- **Wiring.** When it's enabled, `modules/home/base.nix` `!include`s it from the Home Manager–managed `~/.config/nix/nix.conf`. Nix reads that file after `/etc/nix/nix.conf`, so it replaces any system-level `access-tokens`, such as the expired one the private flake still sets for the work Mac.
+- **Wiring.** When it's enabled, `modules/home/base.nix` `!include`s it from the Home Manager–managed `~/.config/nix/nix.conf`. Nix reads that file after `/etc/nix/nix.conf`, so it replaces any system-level `access-tokens`.
 - **`!include` is forgiving.** Lix skips a missing or unreadable include, so Nix keeps working before agenix has decrypted the secret, and Home Manager's build-time `nix.conf` check passes. Where agenix never runs (see above), fetches stay unauthenticated.
 - **Rotating it.** From `secrets/`, in fish: `read -s PAT; printf 'access-tokens = github.com=%s\n' $PAT | agenix -e github-token.age`, commit, then switch each host. If the old token is already dead, that switch can't fetch inputs: run it once with `NIX_CONFIG="access-tokens = github.com="(gh auth token)` set.
 
 ### Atuin history sync
-Every personal host points atuin at `https://shellsync.cmb.software`; the work Mac and `coder` don't sync. Sync encryption uses one shared key, `secrets/atuin-key.age` (a copy of atuin's `key` file), whose recipients are listed individually in `agenix-rules.nix` so work machines never get it. `dumbo` sets the sync address but can't decrypt the key yet.
+Every host points atuin at `https://shellsync.cmb.software`. Sync encryption uses one shared key, `secrets/atuin-key.age` (a copy of atuin's `key` file), whose recipients are listed in `agenix-rules.nix`. `dumbo` sets the sync address but can't decrypt the key yet.
 
 - **The key path isn't atuin's default `key`**, so agenix's `ln -sfT` never replaces an existing key before the local store is migrated. On Linux the `atuin-daemon` user unit is ordered after `agenix.service`.
 - **A dangling key link is safe.** If the secret isn't decrypted yet, atuin refuses to write records rather than generating a key through the symlink; the command still lands in the plaintext `history.db`.
@@ -104,14 +98,7 @@ Every personal host points atuin at `https://shellsync.cmb.software`; the work M
 - **Login is still per host.** The sync session lives in atuin's local `meta.db`: run `atuin login -u <user>` once per host and leave the key prompt blank to use the key file. Typing a different key makes atuin re-encrypt the store and rewrite `key_path`, which fails on the read-only secret.
 
 ### Linux login shell: bash, with a fish handoff
-On every standalone Linux host (`bambi`, `coder`, `figment`, `thumper`) bash stays the `/etc/passwd` login shell, and `custom.bash.fishHandoff.enable` (`packages/bash.nix`) appends an `exec fish` to `.bashrc` for interactive sessions. Home Manager can't change the login shell, and a nix-profile fish there breaks logins if the profile ever goes missing. The guards in that block (`$-`, a `__NIXCFG_FISH_HANDOFF` sentinel, `TERM`/`INSIDE_EMACS`, and a `command -v fish` check) are each load-bearing; read its comment before trimming any. `sweetums` (NixOS) sets fish directly in `modules/nixos/user.nix`.
-
-### Coder workspaces
-- **Keyed by username.** Workspace hostnames are throwaway (e.g. `sloppy-joe`), so the config is `homeConfigurations.christopher-becker`, which `nh home` tries after `<user>@<hostname>`. That user name must stay unique among `homeConfigurations` keys.
-- **Fish must not be the login shell.** The Coder agent runs its own plumbing through the `/etc/passwd` login shell, and both failures were observed in `/tmp/coder-agent.log`. Template scripts without a shebang are piped to it on stdin; fish reads Coder's default startup script (`set -e` plus a comment) as `set --erase`, exits 2, and the workspace shows "startup script failed". Internal helpers run as `$SHELL -c 'cmd "$@"' -- args`; fish has no `$@`, so they exit 127, which kills devcontainer detection for the life of the agent.
-- **Nix can't own the passwd entry.** `scripts/login-shell-bash.sh` sets it to `/bin/bash` (it refuses to run until the handoff is in `~/.bashrc`) and must be re-run after a workspace rebuild resets the entry. Until then the handoff is inert and fish is still the login shell.
-- **Bootstrap.** The installer at `dotfiles.cmb.software` detects Coder from `$CODER=true`, installs Lix with `NIX_INSTALLER_ENABLE_FLAKES=true` and `--extra-conf` for `trusted-users`, `accept-flake-config`, and `warn-dirty`, clones this repo, and builds the activation package. Don't pass the Lix installer's `--enable-flakes`: flakes default to on and the flag toggles them off (`nix-installer plan linux --enable-flakes` emits `extra-experimental-features = nix-command` without `flakes`). The installer still clones to `~/.config/nix-config`, the old location, while `NH_FLAKE` defaults to `~/src/dotfiles`.
-- **A red profile script is expected.** Coder modules that append to shell profiles fail, because `~/.profile`, `~/.bashrc`, and `~/.config/fish/config.fish` are read-only Nix store symlinks. The `claude-code` module's `add_path_to_shell_profiles()` exits 1; it's harmless (`~/.local/bin` is already on `PATH` via `home.sessionPath`) and not a fish problem.
+On every standalone Linux host (`bambi`, `figment`, `thumper`) bash stays the `/etc/passwd` login shell, and `custom.bash.fishHandoff.enable` (`packages/bash.nix`) appends an `exec fish` to `.bashrc` for interactive sessions. Home Manager can't change the login shell, and a nix-profile fish there breaks logins if the profile ever goes missing. The guards in that block (`$-`, a `__NIXCFG_FISH_HANDOFF` sentinel, `TERM`/`INSIDE_EMACS`, and a `command -v fish` check) are each load-bearing; read its comment before trimming any. `sweetums` (NixOS) sets fish directly in `modules/nixos/user.nix`.
 
 ### beckbook-pro
 Home Manager there was split out of the nix-darwin config into its own standalone output. Rolling the system back to a generation from before the split re-activates the embedded Home Manager.
@@ -174,9 +161,8 @@ There is no test suite.
 
 - **`nix flake check` covers little.** It runs the formatting check, checks the overlays, and evaluates `sweetums`. It doesn't evaluate `darwinConfigurations`, `homeConfigurations`, or `systemConfigs`, so evaluate the ones a change touches:
   - `nix eval --raw .#darwinConfigurations.<host>.system.drvPath`
-  - `nix eval --raw '.#homeConfigurations."<user>@<host>".activationPackage.drvPath'` (and `.#homeConfigurations.christopher-becker...` for Coder)
+  - `nix eval --raw '.#homeConfigurations."<user>@<host>".activationPackage.drvPath'`
   - `nix eval --json .#systemConfigs --apply 'builtins.mapAttrs (_: c: c.drvPath)'`
-- **The work Mac** only fully evaluates where its private repos are reachable; elsewhere, evaluate individual options (`config.home-manager.users`, `config.homebrew.casks`).
 - **Refactors that should not change behavior:** compare each affected host's top-level `drvPath` before and after. Identical paths prove a no-op; otherwise use `nix-diff` on the two `.drv` files. Moving `home.packages` between layers or reordering imports changes the hash without changing the set, so compare sorted package names.
 - **Before applying:** `nh darwin build`, `nh home build`, and `nh os build` show a package diff against the running generation.
 - **After adding or changing a secret**, confirm it decrypts: `nix run --inputs-from . nixpkgs#age -- -d -i ~/.ssh/id_ed25519 secrets/<name>.age`.
@@ -187,5 +173,5 @@ There is no test suite.
 - Include screenshots only for documentation or visual asset changes under `etc/doc/`.
 
 ## Security
-- Never commit plaintext secrets or machine-private values. Secrets are committed only as agenix-encrypted `secrets/*.age` files; work-only private values go in `nix-config-private`.
+- Never commit plaintext secrets or machine-private values. Secrets are committed only as agenix-encrypted `secrets/*.age` files.
 - Review `flake.lock` changes before applying them to a live machine.

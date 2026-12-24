@@ -8,12 +8,10 @@
       Keep bash as the login shell in /etc/passwd, but exec fish for
       interactive sessions.
 
-      Coder's agent reads the login shell from /etc/passwd and runs its own
-      plumbing through it: shebang-less template scripts are piped to it on
-      stdin, and internal helpers are wrapped as `$SHELL -c 'cmd "$@"' -- args`.
-      Neither survives fish, which has no `set -e` and no `$@`. Pointing
-      /etc/passwd back at bash fixes both while still landing every shell you
-      actually type in at fish.
+      Home Manager can't change /etc/passwd, and putting a nix-profile fish
+      there breaks logins if the profile ever goes missing. Keeping bash in
+      /etc/passwd and execing fish from ~/.bashrc avoids that while still
+      landing every interactive shell in fish.
     '';
   };
 
@@ -35,7 +33,7 @@
           #                returns early for those higher up in this file; the
           #                check is repeated because moving this block to
           #                bashrcExtra (which is *not* guarded) would otherwise
-          #                break the coder agent far worse than fish alone did.
+          #                break non-interactive commands (SSH, scp/rsync, etc.).
           #   guard var    Exported before the exec, so a deliberate `bash`
           #                launched from inside fish stays bash instead of
           #                bouncing straight back. This is the escape hatch.
