@@ -3,13 +3,14 @@
 Guide for assistants working in this repository. It covers what the code can't tell you: why things are set up the way they are, state that lives outside the repo, and procedures. For what a file contains, read the file; most modules explain their non-obvious settings in comments.
 
 ## Overview
-A Nix flake, run with **Lix**, not CppNix (`nix.package = pkgs.lix` in `modules/shared/nix.nix`, imported everywhere; don't assume CppNix-specific behavior). Macs use nix-darwin and nix-homebrew, one VPS runs NixOS, and the other Linux machines run standalone Home Manager, plus system-manager on `thumper`.
+A Nix flake, run with **Lix**, not CppNix (`nix.package = pkgs.lix` in `modules/shared/nix.nix`, imported everywhere; don't assume CppNix-specific behavior). Macs use nix-darwin and nix-homebrew, the VPS and OVH dedicated server run NixOS, and the other Linux machines run standalone Home Manager, plus system-manager on `thumper`.
 
 | Host | Outputs | Machine |
 | --- | --- | --- |
 | `beckbook-pro` | `darwinConfigurations`, `homeConfigurations."chris@beckbook-pro"` | personal laptop |
 | `dumbo` | `darwinConfigurations`, `homeConfigurations."chris@dumbo"` | personal Mac mini |
 | `sweetums` | `nixosConfigurations` (Home Manager embedded) | KVM VPS |
+| `nemo` | `nixosConfigurations` (Home Manager embedded) | OVH dedicated server, two 960 GB NVMe drives |
 | `bambi` | `homeConfigurations."chris@bambi"` | Linux machine |
 | `figment` | `homeConfigurations."chris@figment"` | Debian 13 workstation, NVIDIA RTX 5090 |
 | `thumper` | `homeConfigurations."chris@thumper"`, `systemConfigs.thumper` | bare-metal Debian 13: single-node k3s, GitHub Actions runners |
@@ -31,7 +32,7 @@ Put new config where it applies: system behavior in the matching `modules/<platf
 
 ### Conventions
 - **Each host file imports its layers explicitly.** There is no shared Home Manager wiring module, by design: repetition is preferred over indirection, so a host file alone shows what its user gets. Layers are plain Home Manager modules, so the same file works embedded in nix-darwin/NixOS or standalone.
-- **Embedded or standalone.** Home Manager is embedded in the system config on `sweetums` (`flake.nix` loads `home-manager.nixosModules.home-manager`), so a system switch applies it. Every other host runs it standalone from `homeConfigurations`, so dotfile changes apply without sudo.
+- **Embedded or standalone.** Home Manager is embedded in the system config on `sweetums` and `nemo` (`flake.nix` loads `home-manager.nixosModules.home-manager`), so a system switch applies it. Every other host runs it standalone from `homeConfigurations`, so dotfile changes apply without sudo.
 - **Output keys follow `nh home`'s lookup**: `"<user>@<hostname>"`, then `<user>`. A new standalone host gets a `"<user>@<hostname>"` key. `installer/src/bootstrap.sh` hardcodes some of these names.
 - **Layer order is `base` → `darwin` → `dev` → extras.** `home.packages` follows import order, so reordering changes the derivation hash without changing the package set.
 - **Use `config.home.homeDirectory` inside Home Manager modules**, not `config.machine.*`: the `machine` options exist at the system level, not in Home Manager's scope on embedded hosts.
@@ -70,7 +71,7 @@ Secrets committed to this public repo are age-encrypted with [agenix](https://gi
 | Module | Wired in | Decrypts with | Output |
 | --- | --- | --- | --- |
 | Home Manager (`age.secrets` in the host's Home Manager config) | `modules/home/base.nix`, so every host | `~/.ssh/id_ed25519` (or `id_rsa`) | `$XDG_RUNTIME_DIR/agenix` on Linux, `$(getconf DARWIN_USER_TEMP_DIR)/agenix` on macOS |
-| NixOS (`age.secrets` at system level) | `modules/nixos/defaults.nix` (`sweetums`) | `/etc/ssh/ssh_host_ed25519_key` | `/run/agenix`, root-owned unless `owner` is set |
+| NixOS (`age.secrets` at system level) | `modules/nixos/defaults.nix` (`sweetums`, `nemo`) | `/etc/ssh/ssh_host_ed25519_key` | `/run/agenix`, root-owned unless `owner` is set |
 | system-manager (no agenix module: a root oneshot per consumer) | the consuming module (`k3s.nix`, `github-runner.nix`) | `/etc/ssh/ssh_host_ed25519_key` | the oneshot's `RuntimeDirectory` under `/run`, root-only |
 
 - **Pick the module by who reads the secret.** Secrets read by root-run services are encrypted to the host key and go through NixOS or system-manager; secrets for the user's own tools go through Home Manager and the user key. `sweetums`' `attic-token` still uses the NixOS module (with `owner`) from before its user had a private key. Darwin has no system-level agenix module; uncomment `inputs.agenix.darwinModules.default` in `mkDarwin` if a launchd daemon needs one.
@@ -83,14 +84,14 @@ Secrets committed to this public repo are age-encrypted with [agenix](https://gi
 - **Home Manager on Linux decrypts from a systemd user service** (`agenix.service`), with no activation-time fallback. Without a systemd user session secrets never appear; check `systemctl --user status agenix`. If it's absent, add a `home.activation` entry that runs `config.systemd.user.services.agenix.Service.ExecStart` and set an explicit `age.secretsDir`/`age.secretsMountPoint`.
 
 ### GitHub token for flake fetches
-Nix authenticates GitHub API calls (`github:` inputs) with `access-tokens`: without a token it gets 60 requests an hour, and with an invalid one every fetch fails with `HTTP error 401` / `Bad credentials`. The token is `secrets/github-token.age`, a whole `nix.conf` line (`access-tokens = github.com=<PAT>`), not a bare token: a PAT with no permissions, encrypted to every user key and enabled on every host.
+Nix authenticates GitHub API calls (`github:` inputs) with `access-tokens`: without a token it gets 60 requests an hour, and with an invalid one every fetch fails with `HTTP error 401` / `Bad credentials`. The token is `secrets/github-token.age`, a whole `nix.conf` line (`access-tokens = github.com=<PAT>`), not a bare token: a PAT with no permissions, enabled on hosts with a matching user key. `nemo` has no agenix recipients yet.
 
 - **Wiring.** When it's enabled, `modules/home/base.nix` `!include`s it from the Home Manager–managed `~/.config/nix/nix.conf`. Nix reads that file after `/etc/nix/nix.conf`, so it replaces any system-level `access-tokens`.
 - **`!include` is forgiving.** Lix skips a missing or unreadable include, so Nix keeps working before agenix has decrypted the secret, and Home Manager's build-time `nix.conf` check passes. Where agenix never runs (see above), fetches stay unauthenticated.
 - **Rotating it.** From `secrets/`, in fish: `read -s PAT; printf 'access-tokens = github.com=%s\n' $PAT | agenix -e github-token.age`, commit, then switch each host. If the old token is already dead, that switch can't fetch inputs: run it once with `NIX_CONFIG="access-tokens = github.com="(gh auth token)` set.
 
 ### Atuin history sync
-Every host points atuin at `https://shellsync.cmb.software`. Sync encryption uses one shared key, `secrets/atuin-key.age` (a copy of atuin's `key` file), whose recipients are listed in `agenix-rules.nix`. `dumbo` sets the sync address but can't decrypt the key yet.
+Every host points atuin at `https://shellsync.cmb.software`. Sync encryption uses one shared key, `secrets/atuin-key.age` (a copy of atuin's `key` file), whose recipients are listed in `agenix-rules.nix`. `dumbo` and `nemo` set the sync address but can't decrypt the key yet.
 
 - **The key path isn't atuin's default `key`**, so agenix's `ln -sfT` never replaces an existing key before the local store is migrated. On Linux the `atuin-daemon` user unit is ordered after `agenix.service`.
 - **A dangling key link is safe.** If the secret isn't decrypted yet, atuin refuses to write records rather than generating a key through the symlink; the command still lands in the plaintext `history.db`.
@@ -98,17 +99,24 @@ Every host points atuin at `https://shellsync.cmb.software`. Sync encryption use
 - **Login is still per host.** The sync session lives in atuin's local `meta.db`: run `atuin login -u <user>` once per host and leave the key prompt blank to use the key file. Typing a different key makes atuin re-encrypt the store and rewrite `key_path`, which fails on the read-only secret.
 
 ### Linux login shell: bash, with a fish handoff
-On every standalone Linux host (`bambi`, `figment`, `thumper`) bash stays the `/etc/passwd` login shell, and `custom.bash.fishHandoff.enable` (`packages/bash.nix`) appends an `exec fish` to `.bashrc` for interactive sessions. Home Manager can't change the login shell, and a nix-profile fish there breaks logins if the profile ever goes missing. The guards in that block (`$-`, a `__NIXCFG_FISH_HANDOFF` sentinel, `TERM`/`INSIDE_EMACS`, and a `command -v fish` check) are each load-bearing; read its comment before trimming any. `sweetums` (NixOS) sets fish directly in `modules/nixos/user.nix`.
+On every standalone Linux host (`bambi`, `figment`, `thumper`) bash stays the `/etc/passwd` login shell, and `custom.bash.fishHandoff.enable` (`packages/bash.nix`) appends an `exec fish` to `.bashrc` for interactive sessions. Home Manager can't change the login shell, and a nix-profile fish there breaks logins if the profile ever goes missing. The guards in that block (`$-`, a `__NIXCFG_FISH_HANDOFF` sentinel, `TERM`/`INSIDE_EMACS`, and a `command -v fish` check) are each load-bearing; read its comment before trimming any. Both NixOS hosts set fish directly in `modules/nixos/user.nix`.
 
 ### beckbook-pro
 Home Manager there was split out of the nix-darwin config into its own standalone output. Rolling the system back to a generation from before the split re-activates the embedded Home Manager.
 
-### NixOS (sweetums)
+### NixOS (sweetums and nemo)
 - **Lockout risk.** A bad `users`, `services.openssh`, or `networking` change can lock you out. Use `nixos-rebuild dry-activate` (or `switch-to-configuration dry-activate` on a built system) to see which units restart, and keep an existing SSH session open while confirming a switch from a second one. GRUB keeps previous generations, but on the VPS reaching GRUB means the provider's console.
-- **Keep public SSH open.** The WireGuard tunnel to the home Firewalla is down whenever home is. Disabling root SSH login is the planned next hardening step.
-- **`hardware-configuration.nix` came from the provider's install** and should only change if the disk layout does.
+- **Keep public SSH open.** On `sweetums`, the WireGuard tunnel to the home Firewalla is down whenever home is. Disabling root SSH login is the planned next hardening step.
+- **`sweetums` hardware.** Its `hardware-configuration.nix` came from the provider's install and should only change if the disk layout does.
 - **Builds on the target don't see the flake's extra caches.** `nixConfig.extra-substituters` only applies where the flake is evaluated. A deploy with `--build-host` builds through the target's own daemon, so a cache an input needs must also be in the host's `nix.settings.substituters`/`trusted-public-keys`. The first deploy after adding one still builds without it, since the daemon reads the new `nix.conf` only once that generation is active.
 - **The primary user has no password** (`modules/nixos/user.nix`), so a NixOS host must set `security.sudo.wheelNeedsPassword = false` or give the user a `hashedPassword`; otherwise `sudo` is unusable.
+
+### nemo
+- **Recovery access.** OVH supplies the public IPv4 route by DHCP on `enp6s0`. SSH as `chris` with the `beckbook-pro` key. Root SSH and password logins are disabled. Keep the OVH KVM available for boot and network changes.
+- **Leaving rescue mode.** In the OVH control panel, select **Server → Boot mode → Boot from hard disk**, apply the change and reboot. Ejecting the virtual CD alone leaves OVH's network rescue image selected.
+- **Storage.** Each NVMe has a 1 GiB EFI partition and a member of the `nemo` Btrfs RAID1 filesystem (data and metadata). Mount the top level with `subvolid=5` to see `@root`, `@nix`, `@home`, and `@var`. A root snapshot excludes the other three. A missing disk can require manual degraded recovery.
+- **UEFI.** GRUB writes the fallback loader and generations to both `/boot` (`NEMO_EFI_A`) and `/boot2` (`NEMO_EFI_B`). Check both are mounted before rebuilding, especially after replacing a drive. The ESPs are separate from Btrfs.
+- **Device names.** The NVMe numbers swapped on the first reboot. Use the filesystem labels and check drive serials before working on a specific disk.
 
 ### thumper
 - **Hand-managed host state.** sshd, sudo, accounts, `/etc/nftables.conf`, and `/etc/nix` are not in this repo. Daemon Nix settings (`trusted-users`, substituters, `keep-*`, store optimisation) go in `/etc/nix/nix.custom.conf`, which lists the flake's `nixConfig` caches except `nix.cmb.software`, so CI jobs (untrusted Nix users, which ignore flake `nixConfig`) use them too.
@@ -159,7 +167,7 @@ Home Manager there was split out of the nix-darwin config into its own standalon
 ## Validation
 There is no test suite.
 
-- **`nix flake check` covers little.** It runs the formatting check, checks the overlays, and evaluates `sweetums`. It doesn't evaluate `darwinConfigurations`, `homeConfigurations`, or `systemConfigs`, so evaluate the ones a change touches:
+- **`nix flake check` covers little.** It runs the formatting check, checks the overlays, and evaluates `sweetums` and `nemo`. It doesn't evaluate `darwinConfigurations`, `homeConfigurations`, or `systemConfigs`, so evaluate the ones a change touches:
   - `nix eval --raw .#darwinConfigurations.<host>.system.drvPath`
   - `nix eval --raw '.#homeConfigurations."<user>@<host>".activationPackage.drvPath'`
   - `nix eval --json .#systemConfigs --apply 'builtins.mapAttrs (_: c: c.drvPath)'`

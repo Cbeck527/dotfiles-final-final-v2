@@ -17,10 +17,10 @@ I am trying to be good at computers.
 (and username, for Home Manager):
 
 - `nh darwin switch`: the macOS system (sudo)
-- `nh home switch`: standalone Home Manager (every host except `sweetums`,
-  where it is part of the system), no sudo
-- `nh os switch`: a NixOS host; add `--target-host`/`--build-host` to deploy
-  over SSH
+- `nh home switch` applies standalone Home Manager on the Macs and non-NixOS
+  Linux hosts without sudo.
+- `nh os switch` applies NixOS and Home Manager together on `sweetums` and
+  `nemo`. Add `--target-host` and `--build-host` to deploy over SSH.
 - `nix flake update [input...]`, `nix flake check`, `nix fmt`
 
 ## Layout

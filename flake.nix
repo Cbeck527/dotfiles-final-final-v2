@@ -140,6 +140,18 @@
             ./hosts/darwin/${hostname}/default.nix
           ];
         };
+
+      mkNixOS =
+        hostname:
+        inputs.nixpkgs.lib.nixosSystem {
+          system = "x86_64-linux";
+          specialArgs = { inherit inputs; };
+          modules = [
+            { nixpkgs.overlays = hostOverlays; }
+            home-manager.nixosModules.home-manager
+            ./hosts/nixos/${hostname}/default.nix
+          ];
+        };
     in
     {
       overlays = {
@@ -181,16 +193,8 @@
 
       # NixOS configurations
       nixosConfigurations = {
-        # VPS
-        sweetums = inputs.nixpkgs.lib.nixosSystem {
-          system = "x86_64-linux";
-          specialArgs = { inherit inputs; };
-          modules = [
-            { nixpkgs.overlays = hostOverlays; }
-            home-manager.nixosModules.home-manager
-            ./hosts/nixos/sweetums/default.nix
-          ];
-        };
+        sweetums = mkNixOS "sweetums";
+        nemo = mkNixOS "nemo";
       };
 
       # Standalone Home Manager configurations. Keys follow what `nh home` looks
