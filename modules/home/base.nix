@@ -292,6 +292,7 @@
     # Development Tools
     age
     chezmoi
+    gh
     hexyl
     vim
 

@@ -75,6 +75,7 @@
     users.${config.machine.username} = {
       imports = [
         ../../../modules/home/base.nix
+        ../../../packages/llms
         inputs.rex.homeManagerModules.default
       ];
 
