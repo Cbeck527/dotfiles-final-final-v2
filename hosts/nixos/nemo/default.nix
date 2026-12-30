@@ -1,4 +1,9 @@
-{ config, inputs, ... }:
+{
+  config,
+  inputs,
+  pkgs,
+  ...
+}:
 {
   imports = [
     ./hardware-configuration.nix
@@ -83,6 +88,9 @@
         ../../../modules/home/base.nix
         inputs.rex.homeManagerModules.default
       ];
+
+      # Codex uses bwrap for its Linux sandbox.
+      home.packages = [ pkgs.bubblewrap ];
 
       programs.rex.enable = true;
       services.rex.enable = true;
