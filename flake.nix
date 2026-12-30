@@ -55,6 +55,10 @@
     # https://github.com/Cbeck527/my-prompt
     my-prompt.url = "github:cbeck527/my-prompt";
 
+    # Nemo's disposable runners. Keep the fork's tested microvm.nix and
+    # nixpkgs pins. Its module builds the controller with nemo's packages.
+    microvm-github-runners.url = "github:Cbeck527/microvm-github-runners/beb90d8c53a798f0660fbef22f0c92f13341da27";
+
     attic.url = "github:zhaofengli/attic";
 
     # age-encrypted secrets committed to this repo (see secrets/agenix-rules.nix)

@@ -3,7 +3,7 @@
 # Each secret is encrypted to every key in its `publicKeys`. Who can decrypt
 # it at activation depends on which module consumes it:
 #   - Home Manager `age.secrets` (every host): the user's ~/.ssh/id_ed25519
-#   - NixOS `age.secrets` (sweetums): the host's /etc/ssh/ssh_host_ed25519_key
+#   - NixOS `age.secrets` (sweetums, nemo): the host's /etc/ssh/ssh_host_ed25519_key
 #   - system-manager units (thumper): the host's /etc/ssh/ssh_host_ed25519_key,
 #     read by root oneshots: k3s-config in modules/system-manager/k3s.nix and
 #     github-runner-token in modules/system-manager/github-runner.nix
@@ -18,6 +18,7 @@ let
   chris-dumbo = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAID9BcB2Udmh/iMD2de+8XEyB+NaX4sXz2H+Mow2Bqiwk";
 
   # Host keys (/etc/ssh/ssh_host_ed25519_key.pub), for system-level secrets
+  nemo = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIH2d5Xqp1CfZQqfg5wdlGaAaIPKHu90LUjbwpKLioj18 root@nemo";
   sweetums = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIF6e/+yORAv3DkHmvC4gBc6aUiiqxo7AvP0Uu+ik9CPw";
   thumper = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIF3GHRQYdEOH12v5z1vWiGdEj5FMbfAlmwrIOTrjoOEA";
 
@@ -55,6 +56,13 @@ in
   # modules/system-manager/k3s.nix. beckbook-pro keeps an editing key.
   "thumper-k3s-config.age".publicKeys = [
     thumper
+    chris-beckbook-pro
+  ];
+
+  # Private key for the nemo-microvm-github-runners GitHub App. Only the
+  # host controller uses it. Keep beckbook-pro as the editing recipient.
+  "nemo-github-runner-app.age".publicKeys = [
+    nemo
     chris-beckbook-pro
   ];
 
